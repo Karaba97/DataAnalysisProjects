@@ -334,3 +334,4 @@ html, body { overflow-x: hidden; }
 .action.over.mild { background: #FFF1C2; }
 .action.over.maint { background: #FFE0C2; }
 .action.over.surplus { background: var(--red-soft); }
+.goal-toggle { margin-top: 10px; }

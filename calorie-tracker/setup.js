@@ -1,11 +1,25 @@
-// Fuel Up — sign-up: turns body stats + a step goal + a weekly loss goal
+// Fuel Up — sign-up: turns body stats + a step goal + a weekly loss or gain goal
 // into a daily calorie target and protein target, with honest (goofy) feedback.
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
 const KCAL_PER_KG = 7700;
 
-let sex = "m";
+let sex = "m", goal = "lose";
+document.querySelectorAll("#goal button").forEach((b) =>
+  b.addEventListener("click", () => setGoal(b.dataset.v, true))
+);
+function setGoal(g, fromClick) {
+  goal = g;
+  document.querySelectorAll("#goal button").forEach((x) => x.classList.toggle("on", x.dataset.v === g));
+  const slider = $("loss");
+  slider.max = g === "gain" ? "1" : "1.25";
+  if (fromClick) slider.value = g === "gain" ? "0.25" : "0.5";
+  $("rateTitle").textContent = g === "gain" ? "Weekly gain 💪" : "Weekly loss ⚖️";
+  $("defLbl").textContent = g === "gain" ? "Surplus" : "Deficit";
+  $("weeksUnit").textContent = g === "gain" ? "kg heavier" : "kg lighter";
+  update();
+}
 document.querySelectorAll("#sex button").forEach((b) =>
   b.addEventListener("click", () => {
     sex = b.dataset.v;
@@ -30,6 +44,14 @@ function lossVerdict(kg) {
   return ["hard", "🦖 Too hard! You'll be hangry, lose muscle, and bite a colleague. Ease up."];
 }
 
+function gainVerdict(kg) {
+  if (kg === 0) return ["easy", "😴 Zero? That's maintenance, not a bulk. You can do better than that!"];
+  if (kg < 0.15) return ["easy", "🐌 Snail gains. Your muscles are bored. You can do better than that."];
+  if (kg <= 0.5) return ["good", "🎯 Lean bulk sweet spot. Muscle goes up, the belly stays put."];
+  if (kg <= 0.75) return ["good", "🌶️ Spicy bulk! Some of this will land on your belly. Lift hard."];
+  return ["hard", "🐷 Too fast! That's mostly fat, not muscle. Your belt is filing a complaint."];
+}
+
 function plan() {
   const age = +$("age").value || 29, h = +$("height").value || 164, w = +$("weight").value || 74;
   const steps = +$("steps").value, loss = +$("loss").value;
@@ -38,26 +60,33 @@ function plan() {
   const maintenance = bmr * 1.2 + (calPer1k * steps) / 1000;
   const minCal = sex === "m" ? 1500 : 1200;
   const wanted = (loss * KCAL_PER_KG) / 7;
-  const calTarget = Math.max(minCal, Math.round((maintenance - wanted) / 5) * 5);
+  const gain = goal === "gain";
+  const raw = gain ? maintenance + wanted : maintenance - wanted;
+  const calTarget = Math.max(minCal, Math.round(raw / 5) * 5);
   const deficit = Math.max(0, maintenance - calTarget);
-  const proteinTarget = Math.round((w * (loss > 0.75 ? 2.1 : 1.9)) / 5) * 5; // more protein on a harder cut
-  return { name: $("name").value.trim() || "Champ", sex, age, height: h, weight: w, stepGoal: steps, loss,
-    calPer1k, minCal, maintenance, calTarget, deficit, proteinTarget, floored: maintenance - wanted < minCal };
+  const surplus = Math.max(0, calTarget - maintenance);
+  // Protein: 1.9 g/kg, 2.1 on a hard cut, 1.8 on a bulk (extra food spares protein).
+  const proteinTarget = Math.round((w * (gain ? 1.8 : loss > 0.75 ? 2.1 : 1.9)) / 5) * 5;
+  return { name: $("name").value.trim() || "Champ", sex, age, height: h, weight: w, stepGoal: steps, loss, goal,
+    calPer1k, minCal, maintenance, calTarget, deficit, surplus, proteinTarget, floored: !gain && raw < minCal };
 }
 
 function update() {
   const p = plan();
   $("stepsOut").textContent = fmt(p.stepGoal);
-  $("lossOut").textContent = p.loss.toFixed(2).replace(/0$/, "") + " kg";
-  const sv = stepsVerdict(p.stepGoal), lv = lossVerdict(p.loss);
+  $("lossOut").textContent = (p.goal === "gain" ? "+" : "−") + p.loss.toFixed(2).replace(/0$/, "") + " kg";
+  const sv = stepsVerdict(p.stepGoal), lv = p.goal === "gain" ? gainVerdict(p.loss) : lossVerdict(p.loss);
   $("stepsVerdict").textContent = sv[1]; $("stepsVerdict").className = "verdict " + sv[0];
   $("lossVerdict").textContent = lv[1]; $("lossVerdict").className = "verdict " + lv[0];
 
   $("calOut").textContent = fmt(p.calTarget);
   $("protOut").textContent = p.proteinTarget + "g";
-  $("defOut").textContent = "−" + fmt(p.deficit);
-  $("weeksOut").textContent = ((p.deficit * 7 * 12) / 7700).toFixed(1);
-  $("mathOut").textContent = `You burn about ${fmt(p.maintenance)} cal a day at ${fmt(p.stepGoal)} steps. Walk less and the target shrinks; walk more and you earn snacks. Protein resets every day; calories and steps carry over.`;
+  const gap = p.goal === "gain" ? p.surplus : p.deficit;
+  $("defOut").textContent = (p.goal === "gain" ? "+" : "−") + fmt(gap);
+  $("weeksOut").textContent = ((gap * 7 * 12) / 7700).toFixed(1);
+  $("mathOut").textContent = p.goal === "gain"
+    ? `You burn about ${fmt(p.maintenance)} cal a day at ${fmt(p.stepGoal)} steps. Walk more and you need to eat more to keep growing. Protein resets every day.`
+    : `You burn about ${fmt(p.maintenance)} cal a day at ${fmt(p.stepGoal)} steps. Walk less and the target shrinks; walk more and you earn snacks. Protein resets every day; calories and steps carry over.`;
 
   let coach;
   if (p.floored) coach = `🚨 That would put you under ${fmt(p.minCal)} cal. Your body will rage-quit. I've capped it, so walk more or slow the loss.`;
@@ -84,11 +113,13 @@ try {
     if (saved.stepGoal) $("steps").value = saved.stepGoal;
     if (saved.loss != null) $("loss").value = saved.loss;
     if (saved.sex) document.querySelector(`#sex [data-v="${saved.sex}"]`).click();
+    if (saved.goal) setGoal(saved.goal, false);
   }
 } catch (e) { /* ignore */ }
 
 // Screenshot helper: ?steps=…&loss=…
 const qs = new URLSearchParams(location.search);
 if (qs.has("steps")) $("steps").value = qs.get("steps");
+if (qs.has("goal")) setGoal(qs.get("goal"), false);
 if (qs.has("loss")) $("loss").value = qs.get("loss");
 update();

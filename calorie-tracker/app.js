@@ -26,13 +26,16 @@ if (!savedPlan && !DEMO && store.works()) location.replace("setup.html");
 const PLAN = { ...DEFAULT_PLAN, ...(savedPlan || {}) };
 const NICK = PLAN.name.length > 5 ? PLAN.name.slice(0, 4) : PLAN.name;
 const MEALS_PER_DAY = 3, MEAL_CAP = 800;
+const GAIN = PLAN.goal === "gain"; // weight-gain mode: eat up to target, no step debt
+const GAIN_OK_OVER = 300;           // in gain mode, this much over target is still fine
 
 // ---- Rules ----
 const round250 = (n) => Math.ceil(n / 250) * 250;
 const stepsFor = (cal) => round250((cal / PLAN.calPer1k) * 1000);
 function targetFor(day) {
   const earningSteps = day.steps - day.debt; // debt steps are paid back first
-  return Math.max(PLAN.minCal, Math.round(PLAN.calTarget + PLAN.calPer1k * (earningSteps - PLAN.stepGoal) / 1000));
+  const base = Math.round(PLAN.calTarget + PLAN.calPer1k * (earningSteps - PLAN.stepGoal) / 1000) + (day.bonusCal || 0);
+  return Math.max(PLAN.minCal, base);
 }
 // What the body burns at a given step count: Mifflin-St Jeor x 1.2, plus steps.
 function maintenanceFor(steps) {
@@ -55,13 +58,16 @@ function saveDays(days) { if (!DEMO) store.set("fuelup.days", days); }
 function openToday(days, key) {
   if (days[key]) return days[key];
   const prev = Object.keys(days).filter((k) => k < key).sort().pop();
-  let debt = 0, carriedCal = 0;
+  let debt = 0, carriedCal = 0, bonusCal = 0;
   if (prev) {
     const p = days[prev];
     const over = eatenOf(p) - targetFor(p);
-    if (over > 0) { carriedCal = over; debt = stepsFor(over); }
+    if (GAIN) {
+      // Gain mode: a shortfall rolls into today as extra calories to eat (capped).
+      if (over < 0 && p.meals.length) bonusCal = Math.min(500, Math.round(-over));
+    } else if (over > 0) { carriedCal = over; debt = stepsFor(over); }
   }
-  days[key] = { meals: [], steps: 0, debt, carriedCal };
+  days[key] = { meals: [], steps: 0, debt, carriedCal, bonusCal };
   saveDays(days);
   return days[key];
 }
@@ -103,7 +109,9 @@ function render() {
   const eaten = eatenOf(today);
   const protein = proteinOf(today);
   const remaining = target - eaten;
-  const over = remaining < 0;
+  // In gain mode a little over target is the goal; only a big overshoot counts as "over".
+  const over = GAIN ? -remaining > GAIN_OK_OVER : remaining < 0;
+  const hit = GAIN ? remaining <= 100 : remaining <= 0; // gain: within 100 cal counts as hit
   const burnSteps = over ? stepsFor(-remaining) : 0;
   const mainMeals = today.meals.filter((m) => m.type === "meal").length;
   const snacks = today.meals.filter((m) => m.type === "snack").length;
@@ -124,12 +132,17 @@ function render() {
   $("dayChip").textContent = `Day ${daysBetween(first, todayKey) + 1} 🔥`;
   const bites = [mainMeals && `${mainMeals} meal${mainMeals > 1 ? "s" : ""}`, snacks && `${snacks} snack${snacks > 1 ? "s" : ""}`].filter(Boolean).join(" + ");
   $("subGreeting").textContent = !today.meals.length
-    ? (p === "morning" ? "Fresh day, full tank. Let's roll!" : "Nothing logged yet. Hungry?")
+    ? (GAIN ? (p === "morning" ? "Empty tank. Time to feed the gains!" : "Nothing logged yet. Gains need food!") : p === "morning" ? "Fresh day, full tank. Let's roll!" : "Nothing logged yet. Hungry?")
+    : GAIN ? (over ? `${bites} down. Whoa, big surplus 🐷` : hit ? `${bites} down. Target hit, gains incoming 💪` : `${bites} down. Keep the food coming 🍗`)
     : over ? `${bites} down. Oops, overfilled 🫣`
     : `${bites} down. Gauge looks tasty.`;
 
   // Carry-over banner
-  if (today.debt) {
+  if (GAIN && today.bonusCal) {
+    $("debt").hidden = false;
+    $("debtTitle").textContent = `Catch-up: +${fmt(today.bonusCal)} cal today`;
+    $("debtText").textContent = `Yesterday came up ${fmt(today.bonusCal)} cal short, so today's target is bigger. Eat up! 🍽️`;
+  } else if (today.debt) {
     const left = Math.max(0, today.debt - today.steps);
     const cal = today.carriedCal || Math.round((today.debt / 1000) * PLAN.calPer1k);
     $("debt").hidden = false;
@@ -146,19 +159,46 @@ function render() {
   arc.style.strokeDasharray = len;
   if (!arc.style.strokeDashoffset) arc.style.strokeDashoffset = len;
   arc.classList.toggle("over", over);
-  $("hubFace").textContent = over ? "🫣" : frac > 0.85 ? "😬" : "😋";
   $("calLeftBig").textContent = fmt(Math.abs(remaining));
   $("calLeftBig").classList.toggle("over", over);
-  $("calLeftLabel").textContent = over ? "cal over" : "cal left";
   $("calEaten").textContent = fmt(eaten);
   $("calTarget").textContent = fmt(target);
-  $("calPill").textContent = over ? "Overfilled!" : frac > 0.85 ? "Nearly full" : !eaten ? "Full tank" : "Cruisin'";
   $("calPill").classList.toggle("over", over);
+  if (GAIN) {
+    $("hubFace").textContent = over ? "🐷" : hit ? "💪" : frac > 0.6 ? "😋" : "🥺";
+    $("calLeftLabel").textContent = remaining < 0 ? "cal over target" : "cal to go";
+    $("calPill").textContent = over ? "Easy, tiger!" : hit ? "Target hit! 💪" : frac > 0.85 ? "Almost there" : !eaten ? "Empty tank" : "Keep eating";
+  } else {
+    $("hubFace").textContent = over ? "🫣" : frac > 0.85 ? "😬" : "😋";
+    $("calLeftLabel").textContent = over ? "cal over" : "cal left";
+    $("calPill").textContent = over ? "Overfilled!" : frac > 0.85 ? "Nearly full" : !eaten ? "Full tank" : "Cruisin'";
+  }
 
   // Action card
   const action = $("actionCard");
   action.classList.toggle("over", over);
-  if (over) {
+  let showAction = over;
+  if (GAIN) {
+    action.classList.remove("mild", "maint", "surplus");
+    showAction = false;
+    if (over) {
+      showAction = true;
+      action.classList.add("maint");
+      $("actionEmoji").textContent = "🐷";
+      $("actionTitle").textContent = `Easy, tiger: ${fmt(-remaining)} cal over target`;
+      $("actionText").textContent = "A little over is fine on a bulk. A lot over mostly turns into belly, not biceps. Ease off for the rest of today.";
+    } else if (!hit && hour >= 17 && remaining > 300) {
+      showAction = true;
+      action.classList.add("mild");
+      $("actionEmoji").textContent = "🍗";
+      $("actionTitle").textContent = `Eat up! ${fmt(remaining)} cal to go`;
+      const maint = maintenanceFor(today.steps);
+      const below = Math.round(maint - eaten);
+      $("actionText").textContent = below > 0
+        ? `Right now you're ${fmt(below)} cal under maintenance, so no gains today unless you eat. Chapati, eggs and a glass of milk would do it 🥛`
+        : `You're past maintenance, but not at your surplus yet. One more solid snack and you're there.`;
+    }
+  } else if (over) {
     // Where are we vs maintenance (what the body actually burns today)?
     const maint = maintenanceFor(today.steps);
     const gap = Math.round(maint - eaten); // + = still in a deficit, − = surplus
@@ -187,8 +227,8 @@ function render() {
       $("actionText").textContent = `${walk ? walk.trim() : "Step goal done ✅"} Whatever's still over target at midnight becomes tomorrow's step debt 🐌`;
     }
   }
-  // Only show the action card when there's something to fix (going over).
-  action.hidden = !over;
+  // Only show the action card when there's something to fix.
+  action.hidden = !showAction;
 
   // Protein & steps
   // Protein zones, by grams per kg of body weight:
@@ -222,7 +262,10 @@ function render() {
 
   // Coach
   let coach;
-  if (over) coach = "Ate like a king? Walk like a warrior 🗡️";
+  if (GAIN && over) coach = "Bulk, not blob 😅 Ease up a little for the rest of today.";
+  else if (GAIN && hit) coach = "Target smashed! Your muscles are eating good tonight 💪";
+  else if (GAIN && hour >= 19 && remaining > 300) coach = "Don't go to bed hungry, champ. Gains are made in the kitchen 🍳";
+  else if (over) coach = "Ate like a king? Walk like a warrior 🗡️";
   else if (today.debt - today.steps > 10000) coach = "That debt's a mountain 🏔️ Chip away with walks and keep plates light today.";
   else if (today.debt > today.steps) coach = "Slow and steady pays the debt. Lace up! 🐌";
   else if (!today.meals.length) coach = p === "morning" ? "Eggs, beans or omena. Start strong!" : "Don't skip! Log your first bite with the pink button.";
@@ -411,7 +454,7 @@ $("mealForm").addEventListener("submit", (e) => {
   }
   saveDays(days); closeSheets(); render();
   const left = targetFor(today) - eatenOf(today);
-  toast(left < 0 ? `Nom! …uh-oh, ${fmt(-left)} over 🫣` : $("fFav").checked ? "Nom nom! Saved to favourites ⭐" : `Nom nom! +${fmt(meal.cal)} cal 😋`);
+  toast(GAIN ? (left <= 0 ? "Nom! Target smashed 💪" : `Nom nom! ${fmt(left)} cal to go 🍗`) : left < 0 ? `Nom! …uh-oh, ${fmt(-left)} over 🫣` : $("fFav").checked ? "Nom nom! Saved to favourites ⭐" : `Nom nom! +${fmt(meal.cal)} cal 😋`);
 });
 
 

@@ -12,6 +12,9 @@ A playful, mobile-first calorie, protein and step tracker. Built as a PWA first,
 ## Sign-up
 `setup.html` turns age, height, weight and sex plus a daily step goal and a weekly loss goal into a calorie and protein target (Mifflin-St Jeor × 1.2, plus ~0.55 cal per kg per 1,000 steps, minus loss × 7,700 / 7). Protein is 1.9 g/kg, or 2.1 g/kg above 0.75 kg a week. Calories never go below 1,500 (men) or 1,200 (women). Each slider gives playful feedback: too easy, sweet spot or too hard.
 
+## Lose or gain
+Sign-up has a **Your mission** switch. Lose mode works as above. Gain mode adds the weekly gain to maintenance (0.15 to 0.5 kg a week is the lean-bulk sweet spot), sets protein to 1.8 g/kg, treats landing within 100 cal under to 300 cal over the target as a win, nudges you to eat in the evening when you're short, rolls a shortfall (up to 500 cal) into the next day's target instead of step debt, and only warns when you go more than 300 cal over.
+
 ## Run it
 Open `index.html` in a browser (first visit goes to sign-up). Data is saved in the browser's local storage. Add `?hour=9`, `?hour=14` or `?hour=20` to preview morning, afternoon or evening, and `?demo=debt` or `?demo=over` to preview a step-debt day or an over-budget day.
 

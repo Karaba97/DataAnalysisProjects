@@ -1,7 +1,8 @@
 // Fuel Up — trophy cabinet: daily wins, streaks, a goals calendar and badges.
 //
 // A day "wins" a goal when:
-//   calories: eaten <= that day's target (steps and step debt included)
+//   calories: lose mode, eaten <= that day's target (steps and step debt included);
+//             gain mode, eaten within 100 cal under to 300 cal over the target
 //   protein:  in the perfect zone (1.6 g per kg or more)
 //   steps:    steps >= step goal + any step debt carried in
 // Today only counts once a goal is already hit; calories wait until the day is over.
@@ -20,9 +21,11 @@ const store = {
 const DEFAULT_PLAN = { name: "Trevor", calTarget: 1935, stepGoal: 4000, proteinTarget: 140, calPer1k: 40, minCal: 1500 };
 const PLAN = { ...DEFAULT_PLAN, ...(store.get("fuelup.plan") || {}) };
 const KG = PLAN.weight || PLAN.proteinTarget / 1.9;
+const GAIN = PLAN.goal === "gain";
 const PROTEIN_WIN = Math.min(PLAN.proteinTarget, Math.round(KG * 1.6));
 
-const targetFor = (d) => Math.max(PLAN.minCal, Math.round(PLAN.calTarget + PLAN.calPer1k * (d.steps - d.debt - PLAN.stepGoal) / 1000));
+const targetFor = (d) => Math.max(PLAN.minCal, Math.round(PLAN.calTarget + PLAN.calPer1k * (d.steps - d.debt - PLAN.stepGoal) / 1000) + (d.bonusCal || 0));
+const calWin = (eaten, target) => GAIN ? eaten >= target - 100 && eaten <= target + 300 : eaten <= target;
 const eatenOf = (d) => d.meals.reduce((s, m) => s + m.cal, 0);
 const proteinOf = (d) => d.meals.reduce((s, m) => s + m.protein, 0);
 
@@ -39,7 +42,7 @@ function sampleDays() {
     if (i === 19 || i === 11) { debt = 0; continue; } // a couple of missed days
     const steps = Math.round((PLAN.stepGoal * (0.6 + rnd() * 0.9)) / 100) * 100;
     const day = { meals: [], steps, debt, carriedCal: 0 };
-    const total = targetFor(day) * (0.84 + rnd() * 0.26);
+    const total = targetFor(day) * (GAIN ? 0.9 + rnd() * 0.22 : 0.84 + rnd() * 0.26);
     const prot = PROTEIN_WIN * (0.72 + rnd() * 0.45);
     day.meals = [
       { name: "Breakfast", cal: Math.round(total * 0.3), protein: Math.round(prot * 0.3), oil: rnd() > 0.6 ? 1 : 0, photo: rnd() > 0.65 ? "x" : undefined },
@@ -48,7 +51,7 @@ function sampleDays() {
     ];
     days[k] = day;
     const over = eatenOf(day) - targetFor(day);
-    debt = over > 0 ? Math.ceil(over / PLAN.calPer1k * 1000 / 250) * 250 : 0;
+    debt = !GAIN && over > 0 ? Math.ceil(over / PLAN.calPer1k * 1000 / 250) * 250 : 0;
   }
   // Today: in progress
   days[TODAY] = { meals: [{ name: "Breakfast", cal: 520, protein: 38 }], steps: 4200, debt: days[addDays(TODAY, -1)]?.debt || 0, carriedCal: 0 };
@@ -69,7 +72,7 @@ function resultFor(k) {
   const done = k < TODAY;
   const eaten = eatenOf(d), target = targetFor(d), protein = proteinOf(d);
   return {
-    cal: done ? d.meals.length > 0 && eaten <= target : null, // today pending
+    cal: done ? d.meals.length > 0 && calWin(eaten, target) : null, // today pending
     prot: protein >= PROTEIN_WIN,
     step: d.steps >= PLAN.stepGoal + d.debt,
     over: eaten - target, protein, steps: d.steps, debt: d.debt,
@@ -159,7 +162,7 @@ function rate(goal, list) {
   return { hit, n, pct: n ? Math.round((hit / n) * 100) : 0 };
 }
 const RATES = [
-  ["🔥", "Calories under target", rate("cal", done)],
+  ["🔥", GAIN ? "Calories on target" : "Calories under target", rate("cal", done)],
   ["💪", "Protein in the perfect zone", rate("prot", done)],
   ["👟", "Step goal smashed", rate("step", done)],
 ];
@@ -192,13 +195,15 @@ const logRun = bestRun(() => true);
 
 const BADGES = [
   { icon: "🍽️", name: "First Bite", how: "Log your first meal", have: allMeals.length, need: 1 },
-  { icon: "🎩", name: "Hat Trick", how: "3 days in a row under calories", have: STREAKS.cal.best, need: 3 },
-  { icon: "🗡️", name: "Week Warrior", how: "7 days in a row under calories", have: STREAKS.cal.best, need: 7 },
+  { icon: "🎩", name: "Hat Trick", how: GAIN ? "3 days in a row on calorie target" : "3 days in a row under calories", have: STREAKS.cal.best, need: 3 },
+  { icon: "🗡️", name: "Week Warrior", how: GAIN ? "7 days in a row on calorie target" : "7 days in a row under calories", have: STREAKS.cal.best, need: 7 },
   { icon: "👑", name: "Triple Crown", how: "Hit all three goals in one day", have: crowns, need: 1 },
   { icon: "🏴‍☠️", name: "Protein Pirate", how: "5 days in the perfect protein zone", have: rkeys.filter((k) => results[k].prot).length, need: 5 },
   { icon: "🏃", name: "Marathon Legs", how: "Walk 15,000 steps in a day", have: maxSteps, need: 15000, steps: true },
-  { icon: "⚔️", name: "Debt Slayer", how: "Walk off a step debt", have: debtCleared, need: 1 },
-  { icon: "🔄", name: "Comeback Kid", how: "Go over, then nail it the next day", have: comebacks, need: 1 },
+  GAIN
+    ? { icon: "🍳", name: "Kitchen Champ", how: "Hit your calorie target 10 times", have: rkeys.filter((k) => results[k].cal).length, need: 10 }
+    : { icon: "⚔️", name: "Debt Slayer", how: "Walk off a step debt", have: debtCleared, need: 1 },
+  { icon: "🔄", name: "Comeback Kid", how: GAIN ? "Miss a day, then nail it the next" : "Go over, then nail it the next day", have: comebacks, need: 1 },
   { icon: "🫗", name: "Oil Confessor", how: "Own up to oil 5 times", have: allMeals.filter((m) => m.oil).length, need: 5 },
   { icon: "📸", name: "Food Paparazzi", how: "Snap 10 meal photos", have: allMeals.filter((m) => m.photo).length, need: 10 },
   { icon: "📅", name: "Fortnight Flex", how: "Log 14 days in a row", have: logRun, need: 14 },
