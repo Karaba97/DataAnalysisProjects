@@ -10,6 +10,8 @@ A playful, mobile-first calorie, protein and step tracker. Built as a PWA first,
 - [x] Faster logging: one-tap quick-log chips (your 3 most-eaten meals in the last 2 weeks, favourites get a nudge), tap a meal to edit it, Undo after delete or quick-log
 - [x] Day travel: ◀ ▶ on the date chip or swipe the header to rewind up to 7 days and fix a past day. Later days' step debt or catch-up calories are recalculated. Tapping a day in the trophy cabinet's last-5-days row opens it.
 - [x] My food list: ~36 standard foods with normal portions (replaces the Kenyan classics). Favourites always sit on top. Search, star, edit, add or remove right in the list, with Undo on remove. Old favourites carry over.
+- [x] Maintain mission: target = maintenance at your step goal, ±150 cal counts as on target, only 300+ over becomes step debt, protein 1.6 g/kg
+- [x] Weekly weigh-in: a nudge on the home screen when 7+ days have passed, a trend line and kg/week vs goal in the trophy cabinet, and an offer to update targets once you're 2 kg or more from your plan weight
 - [ ] Step 5: installable PWA, then Capacitor for mobile
 
 ## Sign-up

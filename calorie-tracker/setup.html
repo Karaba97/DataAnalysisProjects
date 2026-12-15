@@ -41,8 +41,9 @@
   <section class="card goal tilt-l">
     <h2>Your mission 🎯</h2>
     <div class="toggle goal-toggle" id="goal">
-      <button type="button" data-v="lose" class="on">📉 Lose weight</button>
-      <button type="button" data-v="gain">📈 Gain weight</button>
+      <button type="button" data-v="lose" class="on">📉 Lose</button>
+      <button type="button" data-v="maintain">⚖️ Maintain</button>
+      <button type="button" data-v="gain">📈 Gain</button>
     </div>
   </section>
 
@@ -52,7 +53,7 @@
     <div class="verdict" id="stepsVerdict"></div>
   </section>
 
-  <section class="card goal tilt-l">
+  <section class="card goal tilt-l" id="rateCard">
     <div class="card-head"><h2 id="rateTitle">Weekly loss ⚖️</h2><span class="goal-num" id="lossOut"></span></div>
     <input type="range" id="loss" min="0" max="1.25" step="0.05" value="0.5" aria-label="Weekly weight change goal in kg">
     <div class="verdict" id="lossVerdict"></div>

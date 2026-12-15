@@ -14,10 +14,11 @@ function setGoal(g, fromClick) {
   document.querySelectorAll("#goal button").forEach((x) => x.classList.toggle("on", x.dataset.v === g));
   const slider = $("loss");
   slider.max = g === "gain" ? "1" : "1.25";
+  $("rateCard").hidden = g === "maintain";
   if (fromClick) slider.value = g === "gain" ? "0.25" : "0.5";
   $("rateTitle").textContent = g === "gain" ? "Weekly gain 💪" : "Weekly loss ⚖️";
-  $("defLbl").textContent = g === "gain" ? "Surplus" : "Deficit";
-  $("weeksUnit").textContent = g === "gain" ? "kg heavier" : "kg lighter";
+  $("defLbl").textContent = g === "gain" ? "Surplus" : g === "maintain" ? "Wiggle room" : "Deficit";
+  $("weeksUnit").textContent = g === "gain" ? "kg heavier" : g === "maintain" ? "kg, same you" : "kg lighter";
   update();
 }
 document.querySelectorAll("#sex button").forEach((b) =>
@@ -54,43 +55,48 @@ function gainVerdict(kg) {
 
 function plan() {
   const age = +$("age").value || 29, h = +$("height").value || 164, w = +$("weight").value || 74;
-  const steps = +$("steps").value, loss = +$("loss").value;
+  const maint = goal === "maintain";
+  const steps = +$("steps").value, loss = maint ? 0 : +$("loss").value;
   const bmr = 10 * w + 6.25 * h - 5 * age + (sex === "m" ? 5 : -161); // Mifflin-St Jeor
   const calPer1k = Math.round(0.55 * w); // ~40 cal per 1,000 steps at 74 kg
   const maintenance = bmr * 1.2 + (calPer1k * steps) / 1000;
   const minCal = sex === "m" ? 1500 : 1200;
   const wanted = (loss * KCAL_PER_KG) / 7;
   const gain = goal === "gain";
-  const raw = gain ? maintenance + wanted : maintenance - wanted;
+  const raw = maint ? maintenance : gain ? maintenance + wanted : maintenance - wanted;
   const calTarget = Math.max(minCal, Math.round(raw / 5) * 5);
   const deficit = Math.max(0, maintenance - calTarget);
   const surplus = Math.max(0, calTarget - maintenance);
-  // Protein: 1.9 g/kg, 2.1 on a hard cut, 1.8 on a bulk (extra food spares protein).
-  const proteinTarget = Math.round((w * (gain ? 1.8 : loss > 0.75 ? 2.1 : 1.9)) / 5) * 5;
+  // Protein: 1.9 g/kg, 2.1 on a hard cut, 1.8 on a bulk (extra food spares protein), 1.6 to maintain.
+  const proteinTarget = Math.round((w * (maint ? 1.6 : gain ? 1.8 : loss > 0.75 ? 2.1 : 1.9)) / 5) * 5;
   return { name: $("name").value.trim() || "Champ", sex, age, height: h, weight: w, stepGoal: steps, loss, goal,
-    calPer1k, minCal, maintenance, calTarget, deficit, surplus, proteinTarget, floored: !gain && raw < minCal };
+    calPer1k, minCal, maintenance, calTarget, deficit, surplus, proteinTarget, floored: !gain && !maint && raw < minCal };
 }
 
 function update() {
   const p = plan();
   $("stepsOut").textContent = fmt(p.stepGoal);
   $("lossOut").textContent = (p.goal === "gain" ? "+" : "−") + p.loss.toFixed(2).replace(/0$/, "") + " kg";
-  const sv = stepsVerdict(p.stepGoal), lv = p.goal === "gain" ? gainVerdict(p.loss) : lossVerdict(p.loss);
+  const maint = p.goal === "maintain";
+  const sv = stepsVerdict(p.stepGoal), lv = maint ? ["good", ""] : p.goal === "gain" ? gainVerdict(p.loss) : lossVerdict(p.loss);
   $("stepsVerdict").textContent = sv[1]; $("stepsVerdict").className = "verdict " + sv[0];
   $("lossVerdict").textContent = lv[1]; $("lossVerdict").className = "verdict " + lv[0];
 
   $("calOut").textContent = fmt(p.calTarget);
   $("protOut").textContent = p.proteinTarget + "g";
   const gap = p.goal === "gain" ? p.surplus : p.deficit;
-  $("defOut").textContent = (p.goal === "gain" ? "+" : "−") + fmt(gap);
-  $("weeksOut").textContent = ((gap * 7 * 12) / 7700).toFixed(1);
-  $("mathOut").textContent = p.goal === "gain"
+  $("defOut").textContent = maint ? "±150" : (p.goal === "gain" ? "+" : "−") + fmt(gap);
+  $("weeksOut").textContent = maint ? "±0" : ((gap * 7 * 12) / 7700).toFixed(1);
+  $("mathOut").textContent = maint
+    ? `You burn about ${fmt(p.maintenance)} cal a day at ${fmt(p.stepGoal)} steps, so that's your target. Land within 150 cal either side and it's a win. Only going 300+ over turns into step debt.`
+    : p.goal === "gain"
     ? `You burn about ${fmt(p.maintenance)} cal a day at ${fmt(p.stepGoal)} steps. Walk more and you need to eat more to keep growing. Protein resets every day.`
     : `You burn about ${fmt(p.maintenance)} cal a day at ${fmt(p.stepGoal)} steps. Walk less and the target shrinks; walk more and you earn snacks. Protein resets every day; calories and steps carry over.`;
 
   let coach;
   if (p.floored) coach = `🚨 That would put you under ${fmt(p.minCal)} cal. Your body will rage-quit. I've capped it, so walk more or slow the loss.`;
   else if (sv[0] === "hard" || lv[0] === "hard") coach = "Easy, tiger 🐯 Big goals crash by Wednesday. Pick something you'd still do on a rainy Monday.";
+  else if (maint) coach = sv[0] === "easy" ? "Holding steady is a fine mission 🧘 But those steps? You can do better than that 😏" : "Steady wins 🧘 Same weight, more energy, zero drama. Let's goooo!";
   else if (sv[0] === "easy" && lv[0] === "easy") coach = "Ha! Nice try 😂 This plan is basically a nap. You can do better than that!";
   else if (sv[0] === "easy" || lv[0] === "easy") coach = "Not bad… but I've seen you. You can do better than that 😏 Nudge a slider!";
   else coach = "Chef's kiss 🤌 Hard enough to work, easy enough to keep. Let's goooo!";
@@ -120,6 +126,7 @@ try {
 // Screenshot helper: ?steps=…&loss=…
 const qs = new URLSearchParams(location.search);
 if (qs.has("steps")) $("steps").value = qs.get("steps");
+if (qs.has("weight")) $("weight").value = qs.get("weight"); // from a weigh-in: refresh the plan
 if (qs.has("goal")) setGoal(qs.get("goal"), false);
 if (qs.has("loss")) $("loss").value = qs.get("loss");
 update();

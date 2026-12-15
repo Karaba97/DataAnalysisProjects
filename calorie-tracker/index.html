@@ -35,6 +35,12 @@
     <div><b id="debtTitle"></b><span id="debtText"></span></div>
   </section>
 
+  <section class="weigh sticker" id="weighCard" hidden>
+    <span class="weigh-emoji" id="weighEmoji">🛁</span>
+    <div><b id="weighTitle"></b><span id="weighText"></span></div>
+    <button type="button" class="weigh-btn" id="weighBtn">Weigh in</button>
+  </section>
+
   <section class="card gauge-card tilt-l">
     <div class="card-head">
       <h2>Fuel tank</h2>
@@ -181,6 +187,22 @@
       <button type="button" class="pick" data-add="2500">+2,500</button>
     </div>
     <button class="go-btn" type="submit">Save my steps 🦶</button>
+  </form>
+</section>
+
+<section class="sheet" id="weighSheet" hidden aria-label="Weigh in">
+  <div class="sheet-grab"></div>
+  <h2>The scale has spoken 🛁</h2>
+  <p class="sheet-sub">Morning, after the loo, before breakfast. Same time each week keeps it honest.</p>
+  <form id="weighForm">
+    <div class="kg-wrap"><input class="big-input" id="wKg" type="number" inputmode="decimal" min="25" max="300" step="0.1" required><span class="kg-unit">kg</span></div>
+    <div class="picks">
+      <button type="button" class="pick" data-kg="-0.5">−0.5</button>
+      <button type="button" class="pick" data-kg="-0.1">−0.1</button>
+      <button type="button" class="pick" data-kg="0.1">+0.1</button>
+      <button type="button" class="pick" data-kg="0.5">+0.5</button>
+    </div>
+    <button class="go-btn" type="submit">Log my weight ⚖️</button>
   </form>
 </section>
 

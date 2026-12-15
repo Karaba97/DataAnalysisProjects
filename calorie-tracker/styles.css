@@ -334,7 +334,7 @@ html, body { overflow-x: hidden; }
 .action.over.mild { background: #FFF1C2; }
 .action.over.maint { background: #FFE0C2; }
 .action.over.surplus { background: var(--red-soft); }
-.goal-toggle { margin-top: 10px; }
+.goal-toggle { margin-top: 10px; grid-template-columns: repeat(3, 1fr); }
 
 /* Last 5 days row */
 .swipe-hint { font-size: 12px; color: var(--muted); }
@@ -421,3 +421,25 @@ button.chip { font: inherit; font-size: 13px; color: var(--ink); cursor: pointer
 .fe-actions button { font: 800 15px "Nunito", sans-serif; border: 2.5px solid var(--ink); border-radius: 12px; padding: 8px 12px; cursor: pointer; color: var(--ink); background: #fff; }
 .fe-save { flex: 1; background: var(--pink) !important; box-shadow: 2px 2px 0 var(--ink); }
 .fe-del { color: #D62F4B !important; }
+
+/* Weekly weigh-in */
+.weigh { display: flex; gap: 10px; align-items: center; background: var(--mint); border: var(--border); border-radius: 20px; padding: 10px 12px; margin-bottom: 16px; box-shadow: var(--pop); --rot: 1.5deg; animation: boing .6s cubic-bezier(.3,1.6,.5,1) both; }
+.weigh[hidden] { display: none; }
+.weigh-emoji { font-size: 34px; }
+.weigh div { flex: 1; min-width: 0; }
+.weigh b { display: block; font-family: "Fredoka", sans-serif; font-size: 18px; }
+.weigh div span { font-size: 14px; }
+.weigh-btn { flex-shrink: 0; font: 800 14px "Nunito", sans-serif; color: var(--ink); background: #fff; border: 2.5px solid var(--ink); border-radius: 999px; padding: 7px 12px; box-shadow: 2px 2px 0 var(--ink); cursor: pointer; }
+.kg-wrap { position: relative; }
+.kg-unit { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font: 700 22px "Fredoka", sans-serif; color: var(--muted); }
+a.weigh-link { color: var(--ink); text-decoration: none; }
+.w-empty { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+.w-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; text-align: center; }
+.w-stats div { display: flex; flex-direction: column; }
+.w-big { font: 700 24px "Fredoka", sans-serif; }
+.w-stats small { font-size: 12px; color: var(--muted); }
+.w-chart { width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.w-chart polyline { fill: none; stroke: var(--violet); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.w-chart circle { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
+.w-chart circle:last-of-type { fill: var(--pink); }
+.w-verdict { font-size: 14px; margin: 6px 0 0; }

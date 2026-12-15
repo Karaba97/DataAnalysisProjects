@@ -25,7 +25,8 @@ const GAIN = PLAN.goal === "gain";
 const PROTEIN_WIN = Math.min(PLAN.proteinTarget, Math.round(KG * 1.6));
 
 const targetFor = (d) => Math.max(PLAN.minCal, Math.round(PLAN.calTarget + PLAN.calPer1k * (d.steps - d.debt - PLAN.stepGoal) / 1000) + (d.bonusCal || 0));
-const calWin = (eaten, target) => GAIN ? eaten >= target - 100 && eaten <= target + 300 : eaten <= target;
+const MAINT = PLAN.goal === "maintain";
+const calWin = (eaten, target) => MAINT ? Math.abs(eaten - target) <= 150 : GAIN ? eaten >= target - 100 && eaten <= target + 300 : eaten <= target;
 const eatenOf = (d) => d.meals.reduce((s, m) => s + m.cal, 0);
 const proteinOf = (d) => d.meals.reduce((s, m) => s + m.protein, 0);
 
@@ -42,7 +43,7 @@ function sampleDays() {
     if (i === 19 || i === 11) { debt = 0; continue; } // a couple of missed days
     const steps = Math.round((PLAN.stepGoal * (0.6 + rnd() * 0.9)) / 100) * 100;
     const day = { meals: [], steps, debt, carriedCal: 0 };
-    const total = targetFor(day) * (GAIN ? 0.9 + rnd() * 0.22 : 0.84 + rnd() * 0.26);
+    const total = targetFor(day) * (MAINT ? 0.9 + rnd() * 0.18 : GAIN ? 0.9 + rnd() * 0.22 : 0.84 + rnd() * 0.26);
     const prot = PROTEIN_WIN * (0.72 + rnd() * 0.45);
     day.meals = [
       { name: "Breakfast", cal: Math.round(total * 0.3), protein: Math.round(prot * 0.3), oil: rnd() > 0.6 ? 1 : 0, photo: rnd() > 0.65 ? "x" : undefined },
@@ -51,7 +52,7 @@ function sampleDays() {
     ];
     days[k] = day;
     const over = eatenOf(day) - targetFor(day);
-    debt = !GAIN && over > 0 ? Math.ceil(over / PLAN.calPer1k * 1000 / 250) * 250 : 0;
+    debt = !GAIN && over > (MAINT ? 300 : 0) ? Math.ceil(over / PLAN.calPer1k * 1000 / 250) * 250 : 0;
   }
   // Today: in progress
   days[TODAY] = { meals: [{ name: "Breakfast", cal: 520, protein: 38 }], steps: 4200, debt: days[addDays(TODAY, -1)]?.debt || 0, carriedCal: 0 };
@@ -162,7 +163,7 @@ function rate(goal, list) {
   return { hit, n, pct: n ? Math.round((hit / n) * 100) : 0 };
 }
 const RATES = [
-  ["🔥", GAIN ? "Calories on target" : "Calories under target", rate("cal", done)],
+  ["🔥", MAINT ? "Calories in the band" : GAIN ? "Calories on target" : "Calories under target", rate("cal", done)],
   ["💪", "Protein in the perfect zone", rate("prot", done)],
   ["👟", "Step goal smashed", rate("step", done)],
 ];
@@ -205,7 +206,7 @@ function lastFive() {
     const mark = (v) => (v === true ? "✅" : v === null ? "⏳" : "❌");
     const pct = (a, b) => Math.max(0, Math.min(100, Math.round((a / b) * 100)));
     const lines = [
-      ["🔥", "Calories", `${fmt(r.eaten)} / ${fmt(r.target)}`, live(r.cal), pct(r.eaten, r.target), GAIN ? "" : r.eaten > r.target ? "over" : ""],
+      ["🔥", "Calories", `${fmt(r.eaten)} / ${fmt(r.target)}`, live(r.cal), pct(r.eaten, r.target), GAIN ? "" : r.eaten > r.target + (MAINT ? 150 : 0) ? "over" : ""],
       ["💪", "Protein", `${fmt(r.protein)} / ${fmt(PROTEIN_WIN)}g`, live(r.prot), pct(r.protein, PROTEIN_WIN), ""],
       ["👟", "Steps", `${fmt(r.steps)} / ${fmt(stepGoal)}`, live(r.step), pct(r.steps, stepGoal), ""],
     ];
@@ -222,6 +223,48 @@ function lastFive() {
   requestAnimationFrame(() => { row.scrollLeft = row.scrollWidth; });
 }
 lastFive();
+
+// ---- Weight trend ----
+function sampleWeights() {
+  const step = GAIN ? 0.25 : MAINT ? 0 : -0.45, base = PLAN.weight || 74;
+  return [6, 5, 4, 3, 2, 1, 0].map((w, i) => ({ date: addDays(TODAY, -w * 7), kg: Math.round((base - step * w + (i % 2 ? 0.3 : -0.2)) * 10) / 10 }));
+}
+function weightTrend() {
+  const box = $("weightBox");
+  const ws = (SAMPLE ? sampleWeights() : store.get("fuelup.weights") || []).slice().sort((a, b) => a.date.localeCompare(b.date)).slice(-12);
+  if (!ws.length) { box.innerHTML = `<p class="w-empty">No weigh-ins yet. Hop on the scale once a week and your trend line moves in here 📈</p>`; return; }
+  const first = ws[0], last = ws[ws.length - 1];
+  const weeks = Math.max(1, (dateOf(last.date) - dateOf(first.date)) / (7 * 86400000));
+  const change = last.kg - first.kg, perWeek = ws.length > 1 ? change / weeks : 0;
+  const kg1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+  const sign = (n) => (n > 0.04 ? "+" : n < -0.04 ? "−" : "±") + kg1(Math.abs(n));
+  const goalRate = GAIN ? PLAN.loss || 0.25 : MAINT ? 0 : -(PLAN.loss || 0.5);
+  let verdict = "";
+  if (ws.length > 1) {
+    if (MAINT) verdict = Math.abs(perWeek) < 0.2 ? "🧘 Steady as a rock. Maintenance nailed." : `👀 Drifting ${perWeek > 0 ? "up" : "down"} ${kg1(Math.abs(perWeek))} kg a week. Tighten the band.`;
+    else if (Math.sign(perWeek) !== Math.sign(goalRate) || Math.abs(perWeek) < 0.05) verdict = `🐢 Not moving the right way yet. Goal: ${sign(goalRate)} kg a week.`;
+    else if (Math.abs(perWeek) > Math.abs(goalRate) * 1.5) verdict = `🚀 ${sign(perWeek)} kg a week. Faster than plan (${sign(goalRate)}). Easy, tiger!`;
+    else verdict = `🎯 ${sign(perWeek)} kg a week. Right around your goal of ${sign(goalRate)}.`;
+  } else verdict = "📍 Baseline set. One more weigh-in and the trend line wakes up.";
+  // Tiny line chart
+  const W = 300, H = 90, P = 8;
+  const lo = Math.min(...ws.map((w) => w.kg)) - 0.5, hi = Math.max(...ws.map((w) => w.kg)) + 0.5;
+  const x = (i) => (ws.length === 1 ? W / 2 : P + (i * (W - 2 * P)) / (ws.length - 1));
+  const y = (kg) => P + ((hi - kg) * (H - 2 * P)) / (hi - lo);
+  const pts = ws.map((w, i) => `${x(i).toFixed(1)},${y(w.kg).toFixed(1)}`).join(" ");
+  box.innerHTML = `
+    <div class="w-stats">
+      <div><span class="w-big">${kg1(last.kg)}</span><small>kg now</small></div>
+      <div><span class="w-big">${sign(change)}</span><small>kg in ${ws.length > 1 ? Math.round(weeks) + " wk" : "total"}</small></div>
+      <div><span class="w-big">${sign(perWeek)}</span><small>kg / week</small></div>
+    </div>
+    <svg class="w-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend, ${ws.length} weigh-ins">
+      <polyline points="${pts}" />
+      ${ws.map((w, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(w.kg).toFixed(1)}" r="${i === ws.length - 1 ? 6 : 4}"><title>${w.date}: ${kg1(w.kg)} kg</title></circle>`).join("")}
+    </svg>
+    <p class="w-verdict">${verdict}</p>`;
+}
+weightTrend();
 
 // ---- Coach ----
 const best = Object.entries(STREAKS).sort((a, b) => b[1].cur - a[1].cur)[0];
