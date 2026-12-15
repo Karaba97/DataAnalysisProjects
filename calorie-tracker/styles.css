@@ -335,3 +335,23 @@ html, body { overflow-x: hidden; }
 .action.over.maint { background: #FFE0C2; }
 .action.over.surplus { background: var(--red-soft); }
 .goal-toggle { margin-top: 10px; }
+
+/* Last 5 days row */
+.swipe-hint { font-size: 12px; color: var(--muted); }
+.days-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 2px 8px; margin: 0 -4px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.days-row:focus-visible { outline: 3px solid var(--violet); border-radius: 12px; }
+.day-card { flex: 0 0 72%; max-width: 260px; scroll-snap-align: end; border: 2.5px solid var(--ink); border-radius: 18px; background: #fff; padding: 12px; box-shadow: 3px 3px 0 var(--ink); display: flex; flex-direction: column; gap: 10px; }
+.day-card.crown { background: var(--lemon); }
+.day-card.empty { background: var(--bg); border-style: dashed; box-shadow: none; }
+.dc-head { display: flex; justify-content: space-between; align-items: center; }
+.dc-head b { font-family: "Fredoka", sans-serif; font-size: 18px; }
+.dc-score { font-family: "Fredoka", sans-serif; font-size: 16px; font-weight: 700; background: var(--bg); border: 2px solid var(--ink); border-radius: 999px; padding: 1px 8px; }
+.dc-line { display: flex; flex-direction: column; gap: 3px; }
+.dc-top { display: flex; justify-content: space-between; font-size: 13px; }
+.dc-val { font-family: "Fredoka", sans-serif; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dc-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; border: 1.5px solid var(--ink); }
+.dc-bar i { display: block; height: 100%; background: var(--red); }
+.dc-bar i.hit { background: var(--mint); }
+.dc-bar i.pending { background: var(--sky); }
+.dc-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 34px; color: var(--muted); min-height: 160px; }
+.dc-empty span { font-size: 13px; }

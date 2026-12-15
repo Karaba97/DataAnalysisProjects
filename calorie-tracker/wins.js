@@ -1,4 +1,4 @@
-// Fuel Up — trophy cabinet: daily wins, streaks, a goals calendar and badges.
+// Fuel Up — trophy cabinet: daily wins, streaks, a goals calendar and the last 5 days.
 //
 // A day "wins" a goal when:
 //   calories: lose mode, eaten <= that day's target (steps and step debt included);
@@ -75,7 +75,7 @@ function resultFor(k) {
     cal: done ? d.meals.length > 0 && calWin(eaten, target) : null, // today pending
     prot: protein >= PROTEIN_WIN,
     step: d.steps >= PLAN.stepGoal + d.debt,
-    over: eaten - target, protein, steps: d.steps, debt: d.debt,
+    over: eaten - target, eaten, target, protein, steps: d.steps, debt: d.debt,
     meals: d.meals,
   };
 }
@@ -178,52 +178,48 @@ RATES.forEach(([icon, label, r]) => {
   $("rates").appendChild(row);
 });
 
-// ---- Badges ----
-const allMeals = rkeys.flatMap((k) => results[k].meals);
-const maxSteps = Math.max(0, ...rkeys.map((k) => results[k].steps));
-const debtCleared = rkeys.filter((k) => results[k].debt > 0 && results[k].steps >= results[k].debt).length;
-const comebacks = rkeys.filter((k) => { const p = results[addDays(k, -1)]; return p && p.cal === false && results[k].cal === true; }).length;
-function bestRun(pred) {
-  let best = 0, run = 0, prev = null;
-  for (const k of rkeys) {
-    if (pred(k)) { run = prev && addDays(prev, 1) === k ? run + 1 : 1; prev = k; } else { run = 0; prev = null; }
-    best = Math.max(best, run);
+// ---- Last 5 days: target completion, oldest on the left, today on the right ----
+function lastFive() {
+  const row = $("daysRow");
+  row.innerHTML = "";
+  for (let i = 4; i >= 0; i--) {
+    const k = addDays(TODAY, -i);
+    const r = results[k];
+    const card = document.createElement("div");
+    card.className = "day-card";
+    const label = i === 0 ? "Today" : i === 1 ? "Yesterday" : dateOf(k).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    if (!r) {
+      card.classList.add("empty");
+      card.innerHTML = `<div class="dc-head"><b>${label}</b></div><div class="dc-empty">🤷<span>Nothing logged</span></div>`;
+      row.appendChild(card);
+      continue;
+    }
+    const stepGoal = PLAN.stepGoal + (r.debt || 0);
+    // Today is still in progress: anything not hit yet shows as pending, not missed.
+    const live = (v) => (i === 0 && v !== true ? null : v);
+    const hits = [r.cal, r.prot, r.step].filter((x) => x === true).length;
+    const crown = hits === 3;
+    if (crown) card.classList.add("crown");
+    const mark = (v) => (v === true ? "✅" : v === null ? "⏳" : "❌");
+    const pct = (a, b) => Math.max(0, Math.min(100, Math.round((a / b) * 100)));
+    const lines = [
+      ["🔥", "Calories", `${fmt(r.eaten)} / ${fmt(r.target)}`, live(r.cal), pct(r.eaten, r.target), GAIN ? "" : r.eaten > r.target ? "over" : ""],
+      ["💪", "Protein", `${fmt(r.protein)} / ${fmt(PROTEIN_WIN)}g`, live(r.prot), pct(r.protein, PROTEIN_WIN), ""],
+      ["👟", "Steps", `${fmt(r.steps)} / ${fmt(stepGoal)}`, live(r.step), pct(r.steps, stepGoal), ""],
+    ];
+    card.innerHTML = `<div class="dc-head"><b>${label}</b><span class="dc-score">${crown ? "👑" : `${hits}/3`}</span></div>` +
+      lines.map(([icon, name, val, hit, p, cls]) => `
+        <div class="dc-line">
+          <div class="dc-top"><span>${icon} ${name}</span><span>${mark(hit)}</span></div>
+          <div class="dc-val">${val}</div>
+          <div class="dc-bar"><i class="${hit === true ? "hit" : hit === null ? "pending" : "miss"} ${cls}" style="width:${p}%"></i></div>
+        </div>`).join("");
+    row.appendChild(card);
   }
-  return best;
+  // Start scrolled to today (the right end).
+  requestAnimationFrame(() => { row.scrollLeft = row.scrollWidth; });
 }
-const logRun = bestRun(() => true);
-
-const BADGES = [
-  { icon: "🍽️", name: "First Bite", how: "Log your first meal", have: allMeals.length, need: 1 },
-  { icon: "🎩", name: "Hat Trick", how: GAIN ? "3 days in a row on calorie target" : "3 days in a row under calories", have: STREAKS.cal.best, need: 3 },
-  { icon: "🗡️", name: "Week Warrior", how: GAIN ? "7 days in a row on calorie target" : "7 days in a row under calories", have: STREAKS.cal.best, need: 7 },
-  { icon: "👑", name: "Triple Crown", how: "Hit all three goals in one day", have: crowns, need: 1 },
-  { icon: "🏴‍☠️", name: "Protein Pirate", how: "5 days in the perfect protein zone", have: rkeys.filter((k) => results[k].prot).length, need: 5 },
-  { icon: "🏃", name: "Marathon Legs", how: "Walk 15,000 steps in a day", have: maxSteps, need: 15000, steps: true },
-  GAIN
-    ? { icon: "🍳", name: "Kitchen Champ", how: "Hit your calorie target 10 times", have: rkeys.filter((k) => results[k].cal).length, need: 10 }
-    : { icon: "⚔️", name: "Debt Slayer", how: "Walk off a step debt", have: debtCleared, need: 1 },
-  { icon: "🔄", name: "Comeback Kid", how: GAIN ? "Miss a day, then nail it the next" : "Go over, then nail it the next day", have: comebacks, need: 1 },
-  { icon: "🫗", name: "Oil Confessor", how: "Own up to oil 5 times", have: allMeals.filter((m) => m.oil).length, need: 5 },
-  { icon: "📸", name: "Food Paparazzi", how: "Snap 10 meal photos", have: allMeals.filter((m) => m.photo).length, need: 10 },
-  { icon: "📅", name: "Fortnight Flex", how: "Log 14 days in a row", have: logRun, need: 14 },
-  { icon: "💎", name: "Diamond Month", how: "20 perfect days", have: crowns, need: 20 },
-];
-const unlocked = BADGES.filter((b) => b.have >= b.need).length;
-$("badgeCount").textContent = `${unlocked}/${BADGES.length}`;
-BADGES.sort((a, b) => (b.have >= b.need) - (a.have >= a.need));
-BADGES.forEach((b) => {
-  const got = b.have >= b.need;
-  const el = document.createElement("div");
-  el.className = "badge" + (got ? " got" : "");
-  const prog = b.steps ? `${fmt(Math.min(b.have, b.need))} / ${fmt(b.need)}` : `${Math.min(b.have, b.need)} / ${b.need}`;
-  el.innerHTML = `<span class="b-icon">${got ? b.icon : "🔒"}</span><b></b><small></small>
-    ${got ? "" : `<div class="b-bar"><i style="width:${Math.round(Math.min(1, b.have / b.need) * 100)}%"></i></div><small class="b-prog">${prog}</small>`}`;
-  el.querySelector("b").textContent = b.name;
-  el.querySelector("small").textContent = b.how;
-  el.title = got ? `${b.name}: unlocked!` : `${b.name}: ${b.how}`;
-  $("badges").appendChild(el);
-});
+lastFive();
 
 // ---- Coach ----
 const best = Object.entries(STREAKS).sort((a, b) => b[1].cur - a[1].cur)[0];
