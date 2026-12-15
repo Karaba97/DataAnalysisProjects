@@ -7,6 +7,8 @@ A playful, mobile-first calorie, protein and step tracker. Built as a PWA first,
 - [x] Step 2: manual meal and step logging, saved per day on the phone, midnight reset with carry-over
 - [x] Step 3: meal estimates from a photo or text via Claude (inside claude.ai, on the viewer's own account)
 - [x] Step 4: trophy cabinet (`wins.html`): streaks, goals calendar, hit rates and a swipeable last-5-days row
+- [x] Faster logging: one-tap quick-log chips (your 3 most-eaten meals in the last 2 weeks, favourites get a nudge), tap a meal to edit it, Undo after delete or quick-log
+- [x] Day travel: ◀ ▶ on the date chip or swipe the header to rewind up to 7 days and fix a past day. Later days' step debt or catch-up calories are recalculated. Tapping a day in the trophy cabinet's last-5-days row opens it.
 - [ ] Step 5: installable PWA, then Capacitor for mobile
 
 ## Sign-up

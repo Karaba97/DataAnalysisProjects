@@ -14,8 +14,12 @@
 
   <header class="hero" id="hero">
     <div class="hero-top">
-      <span class="chip" id="date">Thu 19 Nov</span>
-      <span class="chips"><span class="chip" id="dayChip">Day 1 🔥</span><a class="chip" href="setup.html">✏️ Plan</a></span>
+      <span class="day-nav">
+        <button type="button" class="chip nav" id="dayPrev" aria-label="Previous day">◀</button>
+        <button type="button" class="chip" id="date">Today</button>
+        <button type="button" class="chip nav" id="dayNext" aria-label="Next day" disabled>▶</button>
+      </span>
+      <span class="chips"><button type="button" class="chip" id="dayChip">Day 1 🔥</button><a class="chip" href="setup.html">✏️ Plan</a></span>
     </div>
     <div class="hero-row">
       <div class="sky" id="sky" aria-hidden="true">☀️</div>
@@ -103,7 +107,11 @@
 
 <section class="sheet" id="mealSheet" hidden aria-label="Log a meal">
   <div class="sheet-grab"></div>
-  <h2>What are you having? 😋</h2>
+  <h2 id="mealTitle">What are you having? 😋</h2>
+  <div class="quick" id="quick" hidden>
+    <div class="quick-label">⚡ One tap, logged</div>
+    <div class="quick-row" id="quickRow"></div>
+  </div>
   <form id="mealForm" autocomplete="off">
     <div class="photo-row">
       <label class="photo-btn" for="fPhoto">
@@ -148,8 +156,8 @@
 
 <section class="sheet" id="stepSheet" hidden aria-label="Update steps">
   <div class="sheet-grab"></div>
-  <h2>How many steps so far? 👟</h2>
-  <p class="sheet-sub">Check your phone or watch and pop in today's total.</p>
+  <h2 id="stepTitle">How many steps so far? 👟</h2>
+  <p class="sheet-sub" id="stepSub">Check your phone or watch and pop in today's total.</p>
   <form id="stepForm">
     <input class="big-input" id="sTotal" type="number" inputmode="numeric" min="0" step="1" required>
     <div class="picks">
@@ -161,7 +169,7 @@
   </form>
 </section>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" class="toast-undo" id="toastUndo" hidden>Undo</button></div>
 
 <script src="app.js"></script>
 </body>

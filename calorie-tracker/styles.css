@@ -341,6 +341,7 @@ html, body { overflow-x: hidden; }
 .days-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 2px 8px; margin: 0 -4px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .days-row:focus-visible { outline: 3px solid var(--violet); border-radius: 12px; }
 .day-card { flex: 0 0 72%; max-width: 260px; scroll-snap-align: end; border: 2.5px solid var(--ink); border-radius: 18px; background: #fff; padding: 12px; box-shadow: 3px 3px 0 var(--ink); display: flex; flex-direction: column; gap: 10px; }
+a.day-card { color: var(--ink); text-decoration: none; }
 .day-card.crown { background: var(--lemon); }
 .day-card.empty { background: var(--bg); border-style: dashed; box-shadow: none; }
 .dc-head { display: flex; justify-content: space-between; align-items: center; }
@@ -355,3 +356,35 @@ html, body { overflow-x: hidden; }
 .dc-bar i.pending { background: var(--sky); }
 .dc-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 34px; color: var(--muted); min-height: 160px; }
 .dc-empty span { font-size: 13px; }
+
+/* Day travel */
+button.chip { font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.day-nav { display: flex; gap: 4px; align-items: center; }
+.hero-top { align-items: center; gap: 6px; }
+.hero-top .chip { white-space: nowrap; }
+.chip.nav { width: 30px; padding: 3px 0; text-align: center; }
+.chip.nav:disabled { opacity: .35; cursor: default; }
+#dayChip.go-today { background: var(--ink); color: #fff; }
+.hero.past { background: repeating-linear-gradient(135deg, #E9E3FF 0 14px, #F4F0FF 14px 28px); }
+
+/* Tap a meal to edit */
+.meals li.meal-row { cursor: pointer; border-radius: 12px; transition: background .15s; }
+.meals li.meal-row:active { background: var(--bg); }
+.meals li.meal-row:focus-visible { outline: 3px solid var(--violet); }
+
+/* Quick-log chips */
+.quick { margin-bottom: 12px; }
+.quick-label { font-family: "Fredoka", sans-serif; font-size: 15px; margin-bottom: 6px; }
+.quick-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; -webkit-overflow-scrolling: touch; }
+.quick-chip { flex: 0 0 auto; max-width: 200px; display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; color: var(--ink);
+  background: #fff; border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px 12px 8px 8px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer; }
+.quick-chip:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.qc-emoji { font-size: 26px; }
+.qc-text { min-width: 0; display: flex; flex-direction: column; }
+.qc-text b { font-family: "Fredoka", sans-serif; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qc-text small { font-size: 12px; color: var(--muted); }
+
+/* Toast with Undo */
+.toast { display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); }
+#toastMsg { overflow: hidden; text-overflow: ellipsis; }
+.toast-undo { font: inherit; font-weight: 700; background: var(--lemon); color: var(--ink); border: 2px solid #fff; border-radius: 999px; padding: 2px 12px; cursor: pointer; flex-shrink: 0; }

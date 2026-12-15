@@ -185,8 +185,10 @@ function lastFive() {
   for (let i = 4; i >= 0; i--) {
     const k = addDays(TODAY, -i);
     const r = results[k];
-    const card = document.createElement("div");
+    // Real days open on the home screen, ready to fix.
+    const card = document.createElement(SAMPLE ? "div" : "a");
     card.className = "day-card";
+    if (!SAMPLE) { card.href = `index.html#day=${k}`; card.setAttribute("aria-label", "Open this day"); }
     const label = i === 0 ? "Today" : i === 1 ? "Yesterday" : dateOf(k).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
     if (!r) {
       card.classList.add("empty");

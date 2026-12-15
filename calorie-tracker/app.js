@@ -54,22 +54,31 @@ const daysBetween = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + 
 function loadDays() { return store.get("fuelup.days") || {}; }
 function saveDays(days) { if (!DEMO) store.set("fuelup.days", days); }
 
-// Opens today's page in the diary. If it's a new day, carry yesterday's overage in as step debt.
-function openToday(days, key) {
-  if (days[key]) return days[key];
+const shiftKey = (key, n) => { const d = new Date(key + "T12:00"); d.setDate(d.getDate() + n); return keyOf(d); };
+const MAX_BACK = 7; // how many days you can rewind to fix things
+
+// What a day inherits from the last logged day before it: overage becomes step debt
+// (lose mode), or a shortfall becomes extra calories (gain mode, capped).
+function carryFor(key) {
   const prev = Object.keys(days).filter((k) => k < key).sort().pop();
   let debt = 0, carriedCal = 0, bonusCal = 0;
   if (prev) {
     const p = days[prev];
     const over = eatenOf(p) - targetFor(p);
     if (GAIN) {
-      // Gain mode: a shortfall rolls into today as extra calories to eat (capped).
       if (over < 0 && p.meals.length) bonusCal = Math.min(500, Math.round(-over));
     } else if (over > 0) { carriedCal = over; debt = stepsFor(over); }
   }
-  days[key] = { meals: [], steps: 0, debt, carriedCal, bonusCal };
-  saveDays(days);
+  return { debt, carriedCal, bonusCal };
+}
+// Opens today's page in the diary, carrying in whatever yesterday left behind.
+function openToday(key) {
+  if (!days[key]) { days[key] = { meals: [], steps: 0, ...carryFor(key) }; saveDays(days); }
   return days[key];
+}
+// After fixing a past day, every later day's carry-over is worked out again, in order.
+function recarry(fromKey) {
+  Object.keys(days).sort().filter((k) => k > fromKey).forEach((k) => Object.assign(days[k], carryFor(k)));
 }
 
 // ---- Sample days for previews (?demo=today|debt|over) ----
@@ -83,12 +92,28 @@ const DEMOS = {
   over: { debt: 0, carriedCal: 0, steps: 5000, meals: [...SAMPLE_MEALS, { emoji: "🍛", name: "Pilau & beef fry", type: "meal", time: "19:30", cal: 900, protein: 45 }] },
 };
 
-let days, todayKey, today;
+// `today` is the day on screen. Usually that's today, unless you rewound to fix a past day.
+let days, todayKey, viewKey = null, today;
+const dayFor = (key) => days[key] || { meals: [], steps: 0, ...carryFor(key) };
+const inRange = (key) => key && key <= todayKey && daysBetween(key, todayKey) <= MAX_BACK;
 function load() {
   todayKey = keyOf(new Date());
-  if (DEMO) { days = { [todayKey]: DEMOS[DEMO] || DEMOS.today }; today = days[todayKey]; return; }
+  if (!inRange(viewKey)) viewKey = todayKey;
+  if (DEMO) { days = { [todayKey]: DEMOS[DEMO] || DEMOS.today }; today = dayFor(viewKey); return; }
   days = loadDays();
-  today = openToday(days, todayKey);
+  openToday(todayKey);
+  today = dayFor(viewKey);
+}
+// Save a change to the day on screen and update everything after it.
+function commit() {
+  if (!days[viewKey]) days[viewKey] = today;
+  recarry(viewKey);
+  saveDays(days); render();
+}
+function goDay(key) {
+  if (!inRange(key)) return;
+  viewKey = key; today = dayFor(key);
+  render(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ---- Render ----
@@ -102,8 +127,11 @@ const GREET = {
 
 function render() {
   const now = new Date();
-  const hour = params.has("hour") ? Number(params.get("hour")) : now.getHours();
+  const isToday = viewKey === todayKey;
+  // A past day is over, so judge it as if it's the end of the day.
+  const hour = !isToday ? 23 : params.has("hour") ? Number(params.get("hour")) : now.getHours();
   const p = period(hour);
+  const viewDate = new Date(viewKey + "T12:00");
 
   const target = targetFor(today);
   const eaten = eatenOf(today);
@@ -124,32 +152,38 @@ function render() {
 
   // Hero
   const hero = $("hero");
-  hero.className = "hero " + p;
-  $("greeting").textContent = GREET[p][0];
-  $("sky").textContent = GREET[p][1];
-  $("date").textContent = now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  hero.className = "hero " + (isToday ? p : "past");
+  $("greeting").textContent = isToday ? GREET[p][0] : daysBetween(viewKey, todayKey) === 1 ? "Yesterday, rewound ⏪" : "Rewind mode ⏪";
+  $("sky").textContent = isToday ? GREET[p][1] : "🕰️";
+  $("date").textContent = isToday ? "Today" : viewDate.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  $("dayPrev").disabled = !inRange(shiftKey(viewKey, -1));
+  $("dayNext").disabled = isToday;
   const first = Object.keys(days).sort()[0] || todayKey;
-  $("dayChip").textContent = `Day ${daysBetween(first, todayKey) + 1} 🔥`;
+  $("dayChip").textContent = isToday ? `Day ${daysBetween(first, todayKey) + 1} 🔥` : "⏩ Today";
+  $("dayChip").classList.toggle("go-today", !isToday);
   const bites = [mainMeals && `${mainMeals} meal${mainMeals > 1 ? "s" : ""}`, snacks && `${snacks} snack${snacks > 1 ? "s" : ""}`].filter(Boolean).join(" + ");
-  $("subGreeting").textContent = !today.meals.length
+  $("subGreeting").textContent = !isToday
+    ? (!today.meals.length ? "Nothing logged here. Forgot something? Add it now." : `${bites} logged. Fix anything and later days update themselves 🪄`)
+    : !today.meals.length
     ? (GAIN ? (p === "morning" ? "Empty tank. Time to feed the gains!" : "Nothing logged yet. Gains need food!") : p === "morning" ? "Fresh day, full tank. Let's roll!" : "Nothing logged yet. Hungry?")
     : GAIN ? (over ? `${bites} down. Whoa, big surplus 🐷` : hit ? `${bites} down. Target hit, gains incoming 💪` : `${bites} down. Keep the food coming 🍗`)
     : over ? `${bites} down. Oops, overfilled 🫣`
     : `${bites} down. Gauge looks tasty.`;
 
   // Carry-over banner
+  const dayBefore = isToday ? "Yesterday" : "The day before";
   if (GAIN && today.bonusCal) {
     $("debt").hidden = false;
-    $("debtTitle").textContent = `Catch-up: +${fmt(today.bonusCal)} cal today`;
-    $("debtText").textContent = `Yesterday came up ${fmt(today.bonusCal)} cal short, so today's target is bigger. Eat up! 🍽️`;
+    $("debtTitle").textContent = `Catch-up: +${fmt(today.bonusCal)} cal${isToday ? " today" : ""}`;
+    $("debtText").textContent = `${dayBefore} came up ${fmt(today.bonusCal)} cal short, so the target went up. Eat up! 🍽️`;
   } else if (today.debt) {
     const left = Math.max(0, today.debt - today.steps);
     const cal = today.carriedCal || Math.round((today.debt / 1000) * PLAN.calPer1k);
     $("debt").hidden = false;
     $("debtTitle").textContent = left ? `Step debt: ${fmt(left)} to go` : "Debt paid off! 🎉";
     $("debtText").textContent = left
-      ? `Yesterday ran ${fmt(cal)} cal over, so today starts at −${fmt(cal)} cal and +${fmt(today.debt)} steps.`
-      : `You walked off yesterday's ${fmt(cal)} cal. Steps earn cal again.`;
+      ? `${dayBefore} ran ${fmt(cal)} cal over, so ${isToday ? "today" : "this day"} starts at −${fmt(cal)} cal and +${fmt(today.debt)} steps.`
+      : `You walked off ${dayBefore.toLowerCase()}'s ${fmt(cal)} cal. Steps earn cal again.`;
   } else $("debt").hidden = true;
 
   // Gauge
@@ -256,13 +290,16 @@ function render() {
   const protMet = protein >= PLAN.proteinTarget;
   $("protEaten").textContent = protein;
   $("protTarget").textContent = PLAN.proteinTarget;
-  $("protFoot").textContent = "Resets at midnight";
+  $("protFoot").textContent = isToday ? "Resets at midnight" : "Protein never carries over";
   $("steps").textContent = fmt(today.steps);
   $("stepFoot").textContent = today.steps >= stepGoal ? "Goal smashed 🎉" : `Goal ${fmt(stepGoal)}`;
 
   // Coach
   let coach;
-  if (GAIN && over) coach = "Bulk, not blob 😅 Ease up a little for the rest of today.";
+  if (!isToday) coach = over && !GAIN
+    ? "This day ran over, so the extra rolled into the next day as step debt. Edit it if it's wrong ✏️"
+    : "Tap a meal to fix it, or the pink + to add a forgotten one. Then ⏩ back to today.";
+  else if (GAIN && over) coach = "Bulk, not blob 😅 Ease up a little for the rest of today.";
   else if (GAIN && hit) coach = "Target smashed! Your muscles are eating good tonight 💪";
   else if (GAIN && hour >= 19 && remaining > 300) coach = "Don't go to bed hungry, champ. Gains are made in the kitchen 🍳";
   else if (over) coach = "Ate like a king? Walk like a warrior 🗡️";
@@ -282,8 +319,11 @@ function render() {
   if (!today.meals.length) {
     list.innerHTML = `<li class="empty"><div><b>🍽️</b>Empty plate. Tap the pink + to log a bite.</div></li>`;
   }
-  today.meals.forEach((m, i) => {
+  today.meals.forEach((m) => {
     const li = document.createElement("li");
+    li.className = "meal-row";
+    li.tabIndex = 0;
+    li.setAttribute("aria-label", `Edit ${m.name}`);
     li.innerHTML = `<div class="meal-emoji"></div>
       <div class="meal-info"><div class="meal-name"></div><div class="meal-meta"></div></div>
       <div class="meal-cal">${fmt(m.cal)}</div>
@@ -292,11 +332,13 @@ function render() {
     else li.querySelector(".meal-emoji").textContent = m.emoji;
     li.querySelector(".meal-name").textContent = m.name;
     li.querySelector(".meal-meta").textContent = `${m.time} · ${m.protein}g protein${m.oil ? (m.oil < 0.5 ? " · 💨 oil spray" : ` · 🫗 ${m.oil} tbsp oil`) : ""}${m.type === "snack" ? " · snack" : ""}`;
-    li.querySelector(".meal-del").addEventListener("click", () => {
-      today.meals.splice(i, 1);
-      saveDays(days); render();
-      toast(`Poof! ${m.name} un-eaten 🪄`);
+    li.querySelector(".meal-del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeMeal(m);
+      toast(`Poof! ${short(m.name)} gone 🪄`, () => { addMeal(m); toast("Back on the plate 🍽️"); });
     });
+    li.addEventListener("click", () => openMealSheet(m));
+    li.addEventListener("keydown", (e) => e.key === "Enter" && e.target === li && openMealSheet(m));
     list.appendChild(li);
   });
   if (DEMO) $("footNote").textContent = "Preview with sample data · nothing is saved";
@@ -311,14 +353,21 @@ function render() {
 }
 
 // ---- Toast ----
+// Pass `undo` to show an Undo button (and keep the toast up a bit longer).
 let toastTimer;
-function toast(msg) {
+function toast(msg, undo) {
   const t = $("toast");
-  t.textContent = msg;
+  $("toastMsg").textContent = msg;
+  $("toastUndo").hidden = !undo;
+  $("toastUndo").onclick = undo ? () => { t.classList.remove("show"); undo(); } : null;
   t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  toastTimer = setTimeout(() => t.classList.remove("show"), undo ? 4500 : 2200);
 }
+const short = (name) => (name.length > 16 ? name.slice(0, 15).trim() + "…" : name);
+const byTime = (a, b) => a.time.localeCompare(b.time);
+function addMeal(m) { today.meals.push(m); today.meals.sort(byTime); commit(); }
+function removeMeal(m) { const i = today.meals.indexOf(m); if (i >= 0) today.meals.splice(i, 1); commit(); }
 
 // ---- Sheets ----
 function openSheet(id) {
@@ -327,6 +376,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   if (aiCtl) aiCtl.abort();
+  editing = null;
   $("scrim").hidden = true;
   $("mealSheet").hidden = true;
   $("stepSheet").hidden = true;
@@ -427,33 +477,96 @@ function clearPhoto() {
 }
 $("photoClear").addEventListener("click", clearPhoto);
 
-$("addBtn").addEventListener("click", () => {
+// Quick picks: the meals you eat most over the last 2 weeks (favourites get a nudge), top 3.
+function quickPicks() {
+  const seen = {};
+  const bump = (m, w, when) => {
+    const id = m.name.trim().toLowerCase();
+    const s = seen[id] || (seen[id] = { n: 0, when: "", m });
+    s.n += w;
+    if (when > s.when) { s.when = when; s.m = m; }
+  };
+  Object.keys(days).filter((k) => k <= todayKey && daysBetween(k, todayKey) <= 14)
+    .forEach((k) => days[k].meals.forEach((m) => bump(m, 1, k + m.time)));
+  loadFavs().forEach((f, i) => bump(f, 0.5, "0" + (99 - i)));
+  return Object.values(seen).sort((a, b) => b.n - a.n || b.when.localeCompare(a.when)).slice(0, 3).map((s) => s.m);
+}
+function fillQuick() {
+  const picks = quickPicks();
+  const row = $("quickRow");
+  row.innerHTML = "";
+  picks.forEach((src) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "quick-chip";
+    b.innerHTML = `<span class="qc-emoji"></span><span class="qc-text"><b></b><small></small></span>`;
+    b.querySelector(".qc-emoji").textContent = src.emoji || "🍽️";
+    b.querySelector("b").textContent = src.name;
+    b.querySelector("small").textContent = `${fmt(src.cal)} cal · ${src.protein}g`;
+    b.addEventListener("click", () => quickLog(src));
+    row.appendChild(b);
+  });
+  return picks.length;
+}
+const nowTime = () => { const n = new Date(); return `${pad(n.getHours())}:${pad(n.getMinutes())}`; };
+function quickLog(src) {
+  const meal = { emoji: src.emoji || "🍽️", name: src.name, type: src.cal < SNACK_UNDER ? "snack" : "meal",
+    time: viewKey === todayKey ? nowTime() : src.time || "13:00", cal: src.cal, protein: src.protein };
+  if (src.oil) meal.oil = src.oil;
+  closeSheets();
+  addMeal(meal);
+  toast(`Nom! ${short(meal.name)} 😋`, () => { removeMeal(meal); toast("Un-logged 🪄"); });
+}
+
+// The same sheet adds a new meal or edits one you tap on.
+let editing = null;
+function openMealSheet(meal) {
+  editing = meal || null;
   $("mealForm").reset();
   clearPhoto(); fillPicker(); pickedName = null; aiEmoji = null; setAiNote(""); baseCal = ""; setOil(0);
   $("fFav").parentElement.hidden = false;
-  const n = new Date();
-  $("fTime").value = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  $("mealTitle").textContent = meal ? "Edit this bite ✏️" : viewKey === todayKey ? "What are you having? 😋" : "What did you have? 🕰️";
+  $("quick").hidden = !!meal || !fillQuick();
+  if (meal) {
+    const oil = meal.oil || 0;
+    $("fName").value = meal.name; $("fProt").value = meal.protein; $("fTime").value = meal.time;
+    setOil(oil); setFoodCal(meal.cal - Math.round(oil * OIL_CAL));
+    aiEmoji = meal.emoji;
+    if (meal.photo) {
+      photoData = meal.photo;
+      $("photoPreview").textContent = ""; $("photoPreview").style.backgroundImage = `url(${meal.photo})`;
+      $("photoHint").textContent = "Looking good!"; $("photoClear").hidden = false;
+    }
+  } else $("fTime").value = viewKey === todayKey ? nowTime() : "13:00";
+  updateTotal();
   openSheet("mealSheet");
-});
+}
+$("addBtn").addEventListener("click", () => openMealSheet());
 $("mealForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = $("fName").value.trim();
   const oilCal = Math.round(oilTbsp * OIL_CAL);
   const cal = Math.max(0, +$("fCal").value || 0), protein = Math.max(0, +$("fProt").value || 0);
   const pick = CLASSICS.find((c) => c.name === name) || loadFavs().find((f) => f.name === name);
-  const emoji = pick ? pick.emoji : aiEmoji || guessEmoji(name);
+  const emoji = editing && editing.name === name ? editing.emoji : pick ? pick.emoji : aiEmoji || guessEmoji(name);
   const meal = { emoji, name, type: cal < SNACK_UNDER ? "snack" : "meal", time: $("fTime").value || "--:--", cal, protein };
   if (photoData) meal.photo = photoData;
   if (oilTbsp) meal.oil = oilTbsp;
-  today.meals.push(meal);
-  today.meals.sort((a, b) => a.time.localeCompare(b.time));
+  const wasEditing = editing;
+  if (editing && today.meals.includes(editing)) today.meals[today.meals.indexOf(editing)] = meal;
+  else today.meals.push(meal);
+  today.meals.sort(byTime);
   if ($("fFav").checked) {
     const favs = loadFavs().filter((f) => f.name.toLowerCase() !== name.toLowerCase());
     favs.unshift({ emoji, name, cal: Math.max(0, cal - oilCal), protein });
     store.set("fuelup.favs", favs.slice(0, 20));
   }
-  saveDays(days); closeSheets(); render();
+  closeSheets(); commit();
   const left = targetFor(today) - eatenOf(today);
+  if (wasEditing) return toast(`Fixed! ${short(name)} updated ✏️`, () => {
+    const i = today.meals.indexOf(meal);
+    if (i >= 0) { today.meals[i] = wasEditing; today.meals.sort(byTime); commit(); toast("Change undone ↩️"); }
+  });
   toast(GAIN ? (left <= 0 ? "Nom! Target smashed 💪" : `Nom nom! ${fmt(left)} cal to go 🍗`) : left < 0 ? `Nom! …uh-oh, ${fmt(-left)} over 🫣` : $("fFav").checked ? "Nom nom! Saved to favourites ⭐" : `Nom nom! +${fmt(meal.cal)} cal 😋`);
 });
 
@@ -540,7 +653,8 @@ function updateTotal() {
   const total = Math.max(0, +$("fCal").value || 0);
   const oil = oilCalNow();
   $("oilTotal").textContent = oil && total ? `Calories now ${fmt(total)} (includes ${fmt(oil)} from oil)` : "";
-  $("gobbleBtn").textContent = total ? `Gobble it! ${fmt(total)} cal 🍴` : "Gobble it! 🍴";
+  $("gobbleBtn").textContent = editing ? (total ? `Save changes · ${fmt(total)} cal ✏️` : "Save changes ✏️")
+    : total ? `Gobble it! ${fmt(total)} cal 🍴` : "Gobble it! 🍴";
 }
 $("fCal").addEventListener("input", () => {
   const v = $("fCal").value;
@@ -572,6 +686,9 @@ $("fName").addEventListener("input", () => {
 
 // Step sheet
 function openSteps() {
+  const isToday = viewKey === todayKey;
+  $("stepTitle").textContent = isToday ? "How many steps so far? 👟" : "How many steps that day? 👟";
+  $("stepSub").textContent = isToday ? "Check your phone or watch and pop in today's total." : "Check your phone's history and pop in that day's total.";
   $("sTotal").value = today.steps || "";
   openSheet("stepSheet");
   setTimeout(() => $("sTotal").focus(), 50);
@@ -585,23 +702,42 @@ $("stepForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const before = today.steps;
   today.steps = Math.max(0, Math.round(+$("sTotal").value || 0));
-  saveDays(days); closeSheets(); render();
+  closeSheets(); commit();
   const earned = Math.round(((today.steps - before) / 1000) * PLAN.calPer1k);
   toast(earned > 0 ? `Stompin'! +${fmt(earned)} cal earned 🦶` : "Steps saved 👟");
 });
 
 $("winsBtn").addEventListener("click", () => { location.href = "wins.html"; });
 
+// ---- Day travel: arrows, the date chip, or a swipe on the header ----
+$("dayPrev").addEventListener("click", () => goDay(shiftKey(viewKey, -1)));
+$("dayNext").addEventListener("click", () => goDay(shiftKey(viewKey, 1)));
+$("date").addEventListener("click", () => viewKey !== todayKey && goDay(todayKey));
+$("dayChip").addEventListener("click", () => viewKey !== todayKey && goDay(todayKey));
+let swipe = null;
+$("hero").addEventListener("touchstart", (e) => { const t = e.touches[0]; swipe = { x: t.clientX, y: t.clientY }; }, { passive: true });
+$("hero").addEventListener("touchend", (e) => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+  goDay(shiftKey(viewKey, dx > 0 ? -1 : 1)); // swipe right = go back in time
+});
+
 // ---- Go ----
+const wantDay = (location.hash.match(/^#day=(\d{4}-\d{2}-\d{2})$/) || [])[1];
+if (wantDay) viewKey = wantDay;
 load();
 render();
-// Coming from the trophy cabinet's + button: open the meal sheet straight away.
+// Coming from the trophy cabinet: open the meal sheet, or jump to the day you tapped.
 if (location.hash === "#log") { history.replaceState(null, "", location.pathname + location.search); $("addBtn").click(); }
+if (wantDay) history.replaceState(null, "", location.pathname + location.search);
 
 // Midnight rollover: if the date changes while the app is open, start a fresh day.
-setInterval(() => {
-  if (!DEMO && keyOf(new Date()) !== todayKey) { load(); render(); toast("New day! Tank refilled ⛽"); }
-}, 30000);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && !DEMO && keyOf(new Date()) !== todayKey) { load(); render(); }
-});
+function rollover() {
+  if (DEMO || keyOf(new Date()) === todayKey) return false;
+  if (viewKey === todayKey) viewKey = null; // follow today into the new day
+  load(); render(); return true;
+}
+setInterval(() => { if (rollover()) toast("New day! Tank refilled ⛽"); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) rollover(); });
