@@ -443,3 +443,12 @@ a.weigh-link { color: var(--ink); text-decoration: none; }
 .w-chart circle { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
 .w-chart circle:last-of-type { fill: var(--pink); }
 .w-verdict { font-size: 14px; margin: 6px 0 0; }
+
+/* Anything tappable */
+.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: filter .12s; }
+.tap:active { filter: brightness(.93); }
+.tap:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+a.sample-note { color: var(--ink); text-decoration: none; }
+a.sample-note[hidden] { display: none; }
+.cal-day.tap:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
+#dayChip, #mealCount { cursor: pointer; }

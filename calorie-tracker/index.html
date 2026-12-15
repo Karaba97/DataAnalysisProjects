@@ -41,7 +41,7 @@
     <button type="button" class="weigh-btn" id="weighBtn">Weigh in</button>
   </section>
 
-  <section class="card gauge-card tilt-l">
+  <section class="card gauge-card tilt-l" id="gaugeCard">
     <div class="card-head">
       <h2>Fuel tank</h2>
       <span class="pill" id="calPill"></span>
@@ -71,7 +71,7 @@
   </section>
 
   <section class="duo">
-    <div class="card mini">
+    <div class="card mini" id="protCard">
       <div class="mini-top"><span class="mini-icon">🥩</span><h2>Protein</h2></div>
       <div class="mini-num"><span id="protEaten">0</span><small>/<span id="protTarget">140</span>g</small></div>
       <div class="bar zoned" id="protTrack"><div class="bar-fill" id="protBar"></div><span class="tick" id="tickLow"></span><span class="tick" id="tickGood"></span></div>
@@ -104,7 +104,7 @@
 </main>
 
 <nav class="tabbar" aria-label="Main">
-  <button class="tab active" type="button"><span>🏠</span>Today</button>
+  <button class="tab active" id="todayTab" type="button"><span>🏠</span>Today</button>
   <button class="tab add" id="addBtn" type="button" aria-label="Log a meal"><span>＋</span></button>
   <button class="tab" id="winsBtn" type="button"><span>🏆</span>Wins</button>
 </nav>

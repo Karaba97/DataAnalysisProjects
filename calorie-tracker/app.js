@@ -58,7 +58,7 @@ function loadDays() { return store.get("fuelup.days") || {}; }
 function saveDays(days) { if (!DEMO) store.set("fuelup.days", days); }
 
 const shiftKey = (key, n) => { const d = new Date(key + "T12:00"); d.setDate(d.getDate() + n); return keyOf(d); };
-const MAX_BACK = 7; // how many days you can rewind to fix things
+const MAX_BACK = 31; // how many days you can rewind to fix things
 
 // What a day inherits from the last logged day before it: overage becomes step debt
 // (lose mode), or a shortfall becomes extra calories (gain mode, capped).
@@ -342,7 +342,8 @@ function render() {
   list.innerHTML = "";
   $("mealCount").textContent = `${today.meals.length} logged`;
   if (!today.meals.length) {
-    list.innerHTML = `<li class="empty"><div><b>🍽️</b>Empty plate. Tap the pink + to log a bite.</div></li>`;
+    list.innerHTML = `<li class="empty tap" role="button" tabindex="0"><div><b>🍽️</b>Empty plate. Tap here to log a bite.</div></li>`;
+    tap(list.firstElementChild, () => openMealSheet());
   }
   today.meals.forEach((m) => {
     const li = document.createElement("li");
@@ -830,6 +831,27 @@ $("stepForm").addEventListener("submit", (e) => {
 
 $("winsBtn").addEventListener("click", () => { location.href = "wins.html"; });
 
+// ---- Everything tappable goes somewhere useful ----
+// Makes a non-button element act like one (tap, Enter or Space), and look pressable.
+function tap(el, fn) {
+  el.classList.add("tap");
+  if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
+  if (!el.hasAttribute("role")) el.setAttribute("role", "button");
+  el.addEventListener("click", (e) => { if (!e.target.closest("button, a, input") || e.target === el) fn(e); });
+  el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); fn(e); } });
+}
+// Over target? Walking fixes it. Under? Log food. (Gain mode: eating fixes it.)
+const isOver = () => { const r = targetFor(today) - eatenOf(today); return GAIN ? -r > GAIN_OK_OVER : MAINT ? -r > BAND : r < 0; };
+tap($("gaugeCard"), () => (!GAIN && isOver() ? openSteps() : openMealSheet()));
+tap($("actionCard"), () => (GAIN && !isOver() ? openMealSheet() : openSteps()));
+tap($("debt"), () => (GAIN ? openMealSheet() : openSteps()));
+tap($("protCard"), () => { openMealSheet(); $("pickBtn").click(); });
+tap($("weighCard"), () => $("weighBtn").click());
+$("dayChip").addEventListener("click", () => { if (viewKey === todayKey) location.href = "wins.html"; });
+$("todayTab").addEventListener("click", () => { if (viewKey !== todayKey) goDay(todayKey); else window.scrollTo({ top: 0, behavior: "smooth" }); });
+$("mealCount").addEventListener("click", () => openMealSheet());
+$("mealCount").classList.add("tap");
+
 // ---- Weekly weigh-in ----
 // Weigh-ins live in fuelup.weights as [{ date, kg }], one per day at most.
 const WEIGH_EVERY = 7, RETARGET_KG = 2;
@@ -904,6 +926,7 @@ load();
 render();
 // Coming from the trophy cabinet: open the meal sheet or the weigh-in, or jump to the day you tapped.
 if (location.hash === "#log") { history.replaceState(null, "", location.pathname + location.search); $("addBtn").click(); }
+if (location.hash === "#steps") { history.replaceState(null, "", location.pathname + location.search); openSteps(); }
 if (location.hash === "#weigh") { history.replaceState(null, "", location.pathname + location.search); openWeigh(); }
 if (wantDay) history.replaceState(null, "", location.pathname + location.search);
 

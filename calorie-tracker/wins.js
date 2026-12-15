@@ -118,6 +118,17 @@ const dayCount = Math.round((dateOf(TODAY) - dateOf(firstKey)) / 86400000) + 1;
 const crowns = rkeys.filter((k) => results[k].cal && results[k].prot && results[k].step).length;
 $("winsSub").textContent = `${rkeys.length} days logged · ${crowns} perfect day${crowns === 1 ? "" : "s"} 👑`;
 
+// Tappable bits: each goal leads to where you fix it.
+const GOAL_LINKS = { cal: "index.html", prot: "index.html#log", step: "index.html#steps" };
+function link(el, href) {
+  el.classList.add("tap");
+  el.tabIndex = 0;
+  el.setAttribute("role", "link");
+  el.addEventListener("click", (e) => { if (!e.target.closest("a, button")) location.href = href; });
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === el) location.href = href; });
+}
+link($("stCal"), GOAL_LINKS.cal); link($("stProt"), GOAL_LINKS.prot); link($("stStep"), GOAL_LINKS.step);
+
 // ---- Calendar ----
 let view = new Date(); view.setDate(1);
 function renderCalendar() {
@@ -146,6 +157,8 @@ function renderCalendar() {
       const label = [`${d}`, r.cal === null ? "calories pending" : r.cal ? "calories hit" : "calories over", r.prot ? "protein hit" : "protein short", r.step ? "steps hit" : "steps short"];
       cell.setAttribute("aria-label", label.join(", "));
     }
+    // Days you can still fix open on the home screen.
+    if (k <= TODAY && Math.round((dateOf(TODAY) - dateOf(k)) / 86400000) <= 31 && !SAMPLE) link(cell, `index.html#day=${k}`);
     grid.appendChild(cell);
   }
   const now = new Date();
@@ -177,6 +190,7 @@ RATES.forEach(([icon, label, r]) => {
   fill.classList.add(r.pct >= 70 ? "zone-perfect" : r.pct >= 40 ? "zone-good" : "zone-low");
   setTimeout(() => { fill.style.width = r.pct + "%"; }, 200);
   $("rates").appendChild(row);
+  link(row, GOAL_LINKS[["cal", "prot", "step"][RATES.findIndex((x) => x[1] === label)]]);
 });
 
 // ---- Last 5 days: target completion, oldest on the left, today on the right ----
@@ -265,6 +279,7 @@ function weightTrend() {
     <p class="w-verdict">${verdict}</p>`;
 }
 weightTrend();
+link($("weightBox"), "index.html#weigh");
 
 // ---- Coach ----
 const best = Object.entries(STREAKS).sort((a, b) => b[1].cur - a[1].cur)[0];
