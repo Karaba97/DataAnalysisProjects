@@ -384,65 +384,161 @@ function closeSheets() {
 $("scrim").addEventListener("click", closeSheets);
 document.addEventListener("keydown", (e) => e.key === "Escape" && closeSheets());
 
-// Meal sheet. Kenyan classics are rough estimates for a typical home portion.
-const CLASSICS = [
-  { emoji: "🍲", name: "Ugali & sukuma", cal: 450, protein: 12 },
-  { emoji: "🍖", name: "Ugali & beef stew", cal: 700, protein: 38 },
-  { emoji: "🐟", name: "Ugali & fried tilapia", cal: 750, protein: 50 },
-  { emoji: "🫓", name: "Chapati (1)", cal: 300, protein: 6 },
-  { emoji: "🫘", name: "Githeri (1 plate)", cal: 450, protein: 18 },
-  { emoji: "🍚", name: "Rice & beans", cal: 520, protein: 20 },
-  { emoji: "🍛", name: "Pilau (1 plate)", cal: 600, protein: 22 },
-  { emoji: "🔥", name: "Nyama choma (250 g)", cal: 550, protein: 55 },
-  { emoji: "🥚", name: "Boiled eggs (2)", cal: 150, protein: 12 },
-  { emoji: "🍩", name: "Mandazi (1)", cal: 200, protein: 4 },
-  { emoji: "☕", name: "Chai with milk", cal: 120, protein: 4 },
-  { emoji: "🍌", name: "Banana", cal: 105, protein: 1 },
-];
+// ---- My food list ----
+// Standard portions with rough calories and protein. Oil is added separately in the sheet.
+// The list lives on the phone, so you can add, edit, favourite or remove anything.
+const STANDARD_FOODS = [
+  ["🥚", "Eggs, boiled (2 large)", 145, 12], ["🥣", "Oats with milk (50 g oats)", 290, 14],
+  ["🍞", "Bread (2 slices)", 160, 6], ["🥜", "Peanut butter (2 tbsp)", 190, 8],
+  ["🫓", "Chapati (1)", 300, 6], ["🍲", "Ugali (1 portion, 300 g)", 360, 8],
+  ["🍚", "Rice (1 cup cooked)", 205, 4], ["🍝", "Pasta (1 cup cooked)", 220, 8],
+  ["🥔", "Potatoes, boiled (200 g)", 175, 4], ["🍟", "Chips / fries (medium)", 365, 4],
+  ["🍗", "Chicken breast (150 g cooked)", 250, 46], ["🍗", "Chicken thigh, skin on (1)", 230, 25],
+  ["🥩", "Beef stew (1 cup)", 330, 28], ["🥩", "Beef mince (150 g cooked)", 330, 38],
+  ["🐟", "Fish fillet, tilapia (150 g)", 190, 39], ["🐟", "Salmon (150 g)", 310, 34],
+  ["🫘", "Beans (1 cup cooked)", 230, 15], ["🫘", "Lentils / ndengu (1 cup)", 230, 18],
+  ["🥬", "Greens, cooked (1 cup)", 60, 3], ["🥗", "Salad, no dressing", 50, 2],
+  ["🥑", "Avocado (half)", 160, 2], ["🧀", "Cheese (30 g)", 120, 7],
+  ["🥛", "Milk (1 glass, 250 ml)", 150, 8], ["🥛", "Greek yoghurt (170 g)", 150, 15],
+  ["🥤", "Protein shake (1 scoop, water)", 120, 24], ["☕", "Tea with milk & sugar", 90, 3],
+  ["🍌", "Banana (medium)", 105, 1], ["🍎", "Apple (medium)", 95, 0],
+  ["🥜", "Nuts (handful, 30 g)", 175, 6], ["🍪", "Biscuits (3)", 210, 3],
+  ["🍫", "Chocolate bar (50 g)", 270, 3], ["🍔", "Burger", 550, 28],
+  ["🍕", "Pizza (2 slices)", 570, 24], ["🥪", "Chicken sandwich", 400, 25],
+  ["🍺", "Beer (500 ml)", 215, 2], ["🥤", "Soda (500 ml)", 210, 0],
+].map(([emoji, name, cal, protein]) => ({ emoji, name, cal, protein }));
 const SNACK_UNDER = 300; // anything smaller than this counts as a snack
-const loadFavs = () => store.get("fuelup.favs") || [];
-let photoData = null, photoFile = null, pickedName = null;
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+// First run: start from the standard list, with any old favourites on top.
+function loadFoods() {
+  const saved = store.get("fuelup.foods");
+  if (Array.isArray(saved)) return saved;
+  const favs = (store.get("fuelup.favs") || []).map((f) => ({ ...f, fav: true }));
+  return [...favs, ...STANDARD_FOODS.filter((f) => !favs.some((x) => sameName(x.name, f.name)))];
+}
+const saveFoods = (list) => store.set("fuelup.foods", list);
+const loadFavs = () => loadFoods().filter((f) => f.fav);
+// Favourites first, then A to Z.
+const sortedFoods = () => loadFoods().slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.name.localeCompare(b.name));
+function upsertFood(food, oldName) {
+  const list = loadFoods();
+  const i = list.findIndex((f) => sameName(f.name, oldName || food.name));
+  if (i >= 0) list[i] = { ...list[i], ...food }; else list.unshift(food);
+  // If you renamed it onto another item's name, drop the duplicate.
+  saveFoods(list.filter((f, j) => j === (i >= 0 ? i : 0) || !sameName(f.name, food.name)));
+}
+function removeFood(name) { const list = loadFoods(); saveFoods(list.filter((f) => !sameName(f.name, name))); return list; }
+
+let photoData = null, photoFile = null, pickedName = null;
 function guessEmoji(name) {
   const n = name.toLowerCase();
-  const hit = CLASSICS.find((c) => n.includes(c.name.toLowerCase().split(/[ (&]/)[0]));
+  const hit = loadFoods().find((c) => n.includes(c.name.toLowerCase().split(/[ ,(&/]/)[0]));
   return hit ? hit.emoji : "🍽️";
 }
 
+// The list panel inside the meal sheet.
 function fillPicker() {
-  const sel = $("fPick");
-  sel.innerHTML = '<option value="">Choose from the list…</option>';
-  const favs = loadFavs();
-  const group = (label, items, prefix) => {
-    if (!items.length) return;
-    const g = document.createElement("optgroup");
-    g.label = label;
-    items.forEach((it, i) => {
-      const o = document.createElement("option");
-      o.value = `${prefix}:${i}`;
-      o.textContent = `${it.emoji} ${it.name} · ${fmt(it.cal)} cal`;
-      g.appendChild(o);
-    });
-    sel.appendChild(g);
-  };
-  group("⭐ My favourites", favs, "fav");
-  group("🇰🇪 Kenyan classics", CLASSICS, "kc");
+  $("foodPanel").hidden = true;
+  $("pickBtn").setAttribute("aria-expanded", "false");
+  $("foodSearch").value = "";
+  closeFoodEdit();
 }
-
-$("fPick").addEventListener("change", (e) => {
-  const [kind, i] = e.target.value.split(":");
-  const item = kind === "fav" ? loadFavs()[i] : kind === "kc" ? CLASSICS[i] : null;
-  if (!item) return;
-  $("fName").value = item.name; setFoodCal(item.cal); $("fProt").value = item.protein;
+function renderFoods() {
+  const q = $("foodSearch").value.trim().toLowerCase();
+  const foods = sortedFoods().filter((f) => !q || f.name.toLowerCase().includes(q));
+  const ul = $("foodList");
+  ul.innerHTML = "";
+  if (!foods.length) ul.innerHTML = `<li class="fl-empty">Nothing called that yet. Add it with ➕ below.</li>`;
+  let lastFav = null;
+  foods.forEach((f) => {
+    if (lastFav !== !!f.fav) {
+      const h = document.createElement("li");
+      h.className = "fl-head";
+      h.textContent = f.fav ? "⭐ Favourites" : "📋 All foods";
+      ul.appendChild(h);
+      lastFav = !!f.fav;
+    }
+    const li = document.createElement("li");
+    li.className = "fl-row";
+    li.innerHTML = `<button type="button" class="fl-pick"><span class="fl-emoji"></span><span class="fl-text"><b></b><small></small></span></button>
+      <button type="button" class="fl-btn star" aria-label="Favourite"></button>
+      <button type="button" class="fl-btn" aria-label="Edit">✏️</button>
+      <button type="button" class="fl-btn" aria-label="Remove">🗑️</button>`;
+    li.querySelector(".fl-emoji").textContent = f.emoji;
+    li.querySelector("b").textContent = f.name;
+    li.querySelector("small").textContent = `${fmt(f.cal)} cal · ${f.protein}g protein`;
+    const [pick, star, edit, del] = li.querySelectorAll("button");
+    star.textContent = f.fav ? "⭐" : "☆";
+    star.classList.toggle("on", !!f.fav);
+    pick.addEventListener("click", () => pickFood(f));
+    star.addEventListener("click", () => { upsertFood({ ...f, fav: !f.fav }); renderFoods(); toast(f.fav ? "Unstarred ☆" : "Starred! Top of the list ⭐"); });
+    edit.addEventListener("click", () => openFoodEdit(f));
+    del.addEventListener("click", () => {
+      const before = removeFood(f.name);
+      renderFoods();
+      toast(`${short(f.name)} binned 🗑️`, () => { saveFoods(before); renderFoods(); toast("Back on the list 📋"); });
+    });
+    ul.appendChild(li);
+  });
+}
+function pickFood(f) {
+  $("fName").value = f.name; setFoodCal(f.cal); $("fProt").value = f.protein;
   updateTotal();
-  pickedName = item.name;
+  pickedName = f.name; aiEmoji = f.emoji;
   $("fFav").checked = false;
-  $("fFav").parentElement.hidden = kind === "fav";
+  $("fFav").parentElement.hidden = !!f.fav;
+  $("foodPanel").hidden = true;
+  $("pickBtn").setAttribute("aria-expanded", "false");
+  setAiNote("");
+}
+$("pickBtn").addEventListener("click", () => {
+  const open = $("foodPanel").hidden;
+  $("foodPanel").hidden = !open;
+  $("pickBtn").setAttribute("aria-expanded", String(open));
+  if (open) { closeFoodEdit(); renderFoods(); }
 });
+$("foodSearch").addEventListener("input", renderFoods);
+$("foodSearch").addEventListener("keydown", (e) => e.key === "Enter" && e.preventDefault());
+
+// Add or edit a food in the list.
+let foodEditing = null;
+function openFoodEdit(f) {
+  foodEditing = f || null;
+  $("foodEdit").hidden = false;
+  $("foodAdd").hidden = true;
+  $("feTitle").textContent = f ? "Edit food ✏️" : "Add a food ➕";
+  $("feName").value = f ? f.name : $("foodSearch").value.trim();
+  $("feCal").value = f ? f.cal : ""; $("feProt").value = f ? f.protein : "";
+  $("feFav").checked = f ? !!f.fav : true;
+  $("feDel").hidden = !f;
+  $("foodEdit").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  setTimeout(() => $("feName").focus(), 50);
+}
+function closeFoodEdit() { foodEditing = null; $("foodEdit").hidden = true; $("foodAdd").hidden = false; }
+$("foodAdd").addEventListener("click", () => openFoodEdit());
+$("feCancel").addEventListener("click", closeFoodEdit);
+$("feSave").addEventListener("click", () => {
+  const name = $("feName").value.trim();
+  if (!name) { $("feName").focus(); return toast("Give it a name first 🏷️"); }
+  const food = { emoji: foodEditing ? foodEditing.emoji : guessEmoji(name), name,
+    cal: Math.max(0, Math.round(+$("feCal").value || 0)), protein: Math.max(0, Math.round(+$("feProt").value || 0)), fav: $("feFav").checked };
+  upsertFood(food, foodEditing && foodEditing.name);
+  toast(foodEditing ? "Food updated ✏️" : food.fav ? "Added to favourites ⭐" : "Added to the list 📋");
+  closeFoodEdit(); $("foodSearch").value = ""; renderFoods();
+});
+$("feDel").addEventListener("click", () => {
+  if (!foodEditing) return;
+  const f = foodEditing, before = removeFood(f.name);
+  closeFoodEdit(); renderFoods();
+  toast(`${short(f.name)} binned 🗑️`, () => { saveFoods(before); renderFoods(); toast("Back on the list 📋"); });
+});
+document.querySelectorAll("#foodEdit input").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("feSave").click(); } }));
+
 // Typing a different food clears the picked numbers so they don't stick around.
 $("fName").addEventListener("input", () => {
   if (pickedName && $("fName").value.trim() !== pickedName) {
-    setFoodCal(""); $("fProt").value = ""; $("fPick").value = "";
+    setFoodCal(""); $("fProt").value = "";
     updateTotal();
     pickedName = null; $("fFav").parentElement.hidden = false;
   }
@@ -547,7 +643,7 @@ $("mealForm").addEventListener("submit", (e) => {
   const name = $("fName").value.trim();
   const oilCal = Math.round(oilTbsp * OIL_CAL);
   const cal = Math.max(0, +$("fCal").value || 0), protein = Math.max(0, +$("fProt").value || 0);
-  const pick = CLASSICS.find((c) => c.name === name) || loadFavs().find((f) => f.name === name);
+  const pick = loadFoods().find((f) => sameName(f.name, name));
   const emoji = editing && editing.name === name ? editing.emoji : pick ? pick.emoji : aiEmoji || guessEmoji(name);
   const meal = { emoji, name, type: cal < SNACK_UNDER ? "snack" : "meal", time: $("fTime").value || "--:--", cal, protein };
   if (photoData) meal.photo = photoData;
@@ -556,11 +652,7 @@ $("mealForm").addEventListener("submit", (e) => {
   if (editing && today.meals.includes(editing)) today.meals[today.meals.indexOf(editing)] = meal;
   else today.meals.push(meal);
   today.meals.sort(byTime);
-  if ($("fFav").checked) {
-    const favs = loadFavs().filter((f) => f.name.toLowerCase() !== name.toLowerCase());
-    favs.unshift({ emoji, name, cal: Math.max(0, cal - oilCal), protein });
-    store.set("fuelup.favs", favs.slice(0, 20));
-  }
+  if ($("fFav").checked) upsertFood({ emoji, name, cal: Math.max(0, cal - oilCal), protein, fav: true });
   closeSheets(); commit();
   const left = targetFor(today) - eatenOf(today);
   if (wasEditing) return toast(`Fixed! ${short(name)} updated ✏️`, () => {

@@ -121,11 +121,26 @@
       <input id="fPhoto" type="file" accept="image/*" capture="environment" hidden>
       <button type="button" class="photo-clear" id="photoClear" hidden aria-label="Remove photo">✕</button>
     </div>
-    <label class="field wide">Pick a food
-      <select id="fPick">
-        <option value="">Choose from the list…</option>
-      </select>
-    </label>
+    <button type="button" class="pick-btn" id="pickBtn" aria-expanded="false" aria-controls="foodPanel">📋 Pick from my food list <span class="caret">▼</span></button>
+    <div class="food-panel" id="foodPanel" hidden>
+      <input class="food-search" id="foodSearch" type="search" placeholder="🔍 Search, e.g. eggs" autocomplete="off">
+      <ul class="food-list" id="foodList"></ul>
+      <button type="button" class="food-add" id="foodAdd">➕ Add a food to the list</button>
+      <div class="food-edit" id="foodEdit" hidden>
+        <b id="feTitle">Add a food ➕</b>
+        <label class="field">Name<input id="feName" placeholder="e.g. Mum's pilau (1 plate)"></label>
+        <div class="fe-grid">
+          <label class="field">Calories<input id="feCal" type="number" inputmode="numeric" min="0" placeholder="450"></label>
+          <label class="field">Protein (g)<input id="feProt" type="number" inputmode="numeric" min="0" placeholder="25"></label>
+        </div>
+        <label class="fav-toggle"><input id="feFav" type="checkbox"> <span>⭐ Favourite (always on top)</span></label>
+        <div class="fe-actions">
+          <button type="button" class="fe-del" id="feDel">🗑️ Remove</button>
+          <button type="button" class="fe-cancel" id="feCancel">Cancel</button>
+          <button type="button" class="fe-save" id="feSave">Save</button>
+        </div>
+      </div>
+    </div>
     <div class="or">or type it in</div>
     <div class="form-grid">
       <label class="field wide">Food<input id="fName" required placeholder="e.g. 2 chapati, ndengu & avocado"></label>
