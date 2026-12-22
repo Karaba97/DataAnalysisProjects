@@ -76,6 +76,18 @@
   </section>
 
   <button class="go-btn" id="go" type="button">Let's gooo! 🚀</button>
+
+  <section class="card backup" id="backup">
+    <h2>Move my data 📦</h2>
+    <p class="fine">Switching phones or apps? Copy everything here (plan, meals, steps, foods, weigh-ins), then paste it in the other one.</p>
+    <div class="backup-btns">
+      <button type="button" class="pick" id="bkCopy">📋 Copy my data</button>
+      <button type="button" class="pick" id="bkPaste">📥 Paste my data</button>
+    </div>
+    <textarea id="bkText" rows="4" hidden spellcheck="false" aria-label="Backup data"></textarea>
+    <button type="button" class="pick bk-go" id="bkRestore" hidden>✅ Restore this backup</button>
+    <p class="fine" id="bkNote"></p>
+  </section>
 </main>
 
 <script src="setup.js"></script>

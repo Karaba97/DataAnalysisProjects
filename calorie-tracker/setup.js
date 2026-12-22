@@ -111,6 +111,36 @@ $("go").addEventListener("click", () => {
   location.href = "index.html";
 });
 
+// ---- Move my data: a plain-text backup you can copy out and paste in ----
+const BACKUP_KEYS = ["fuelup.plan", "fuelup.days", "fuelup.foods", "fuelup.favs", "fuelup.weights"];
+function backupText() {
+  const data = {};
+  BACKUP_KEYS.forEach((k) => { try { const v = localStorage.getItem(k); if (v) data[k] = JSON.parse(v); } catch (e) { /* skip */ } });
+  return JSON.stringify({ app: "fuelup", v: 1, at: new Date().toISOString(), data });
+}
+$("bkCopy").addEventListener("click", async () => {
+  const text = backupText(), n = Object.keys(JSON.parse(text).data["fuelup.days"] || {}).length;
+  $("bkText").hidden = false; $("bkText").value = text; $("bkRestore").hidden = true;
+  try { await navigator.clipboard.writeText(text); $("bkNote").textContent = `Copied! ${n} day${n === 1 ? "" : "s"} of data. Now paste it in the other app 📲`; }
+  catch (e) { $("bkText").select(); $("bkNote").textContent = `Your phone blocked auto-copy. The text is selected above, so tap Copy. (${n} day${n === 1 ? "" : "s"})`; }
+});
+$("bkPaste").addEventListener("click", async () => {
+  $("bkText").hidden = false; $("bkRestore").hidden = false; $("bkText").value = "";
+  try { $("bkText").value = await navigator.clipboard.readText(); } catch (e) { /* paste by hand */ }
+  $("bkNote").textContent = $("bkText").value ? "Got it. Tap Restore to bring it in." : "Long-press the box and Paste, then tap Restore.";
+  $("bkText").focus();
+});
+$("bkRestore").addEventListener("click", () => {
+  let b;
+  try { b = JSON.parse($("bkText").value.trim()); } catch (e) { b = null; }
+  if (!b || b.app !== "fuelup" || !b.data || !b.data["fuelup.plan"]) { $("bkNote").textContent = "🤨 That doesn't look like a Fuel Up backup. Copy it again from the other app."; return; }
+  try {
+    BACKUP_KEYS.forEach((k) => (k in b.data ? localStorage.setItem(k, JSON.stringify(b.data[k])) : localStorage.removeItem(k)));
+  } catch (e) { $("bkNote").textContent = "This phone won't let me save. Is private mode on?"; return; }
+  $("bkNote").textContent = `Restored ${Object.keys(b.data["fuelup.days"] || {}).length} days 🎉 Taking you home…`;
+  setTimeout(() => { location.href = "index.html"; }, 900);
+});
+
 // Prefill from a saved plan
 try {
   const saved = JSON.parse(localStorage.getItem("fuelup.plan"));

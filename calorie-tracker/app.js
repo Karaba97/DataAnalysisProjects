@@ -370,6 +370,7 @@ function render() {
   if (DEMO) $("footNote").textContent = "Preview with sample data · nothing is saved";
 
   renderWeigh(isToday);
+  renderBoard(isToday);
 
   // Animate bars and gauge
   requestAnimationFrame(() => setTimeout(() => {
@@ -379,6 +380,137 @@ function render() {
     $("stepBar").style.width = Math.min(100, (today.steps / stepGoal) * 100) + "%";
   }, 250));
 }
+
+// ---- Scoreboard: one big number, a period toggle, and a race against yourself ----
+// A day only counts once something is eaten. Daily score out of 100:
+// calories 50 (inside your mode's good zone = full marks, fading out over 500 cal),
+// protein 25 and steps 25 (share of target). Eating far under target loses points too,
+// so nobody wins by skipping meals.
+const KCAL_PER_KG = 7700;
+const loggedDay = (k) => days[k] && days[k].meals.length > 0;
+function calZone(t) { return GAIN ? [t - 100, t + GAIN_OK_OVER] : MAINT ? [t - BAND, t + BAND] : [t - 400, t]; }
+function dayScore(d) {
+  const t = targetFor(d), e = eatenOf(d), [lo, hi] = calZone(t);
+  const dist = e < lo ? lo - e : e > hi ? e - hi : 0;
+  const cal = 50 * Math.max(0, 1 - dist / 500);
+  const prot = 25 * Math.min(1, proteinOf(d) / PLAN.proteinTarget);
+  const steps = 25 * Math.min(1, d.steps / (PLAN.stepGoal + (d.debt || 0)));
+  return Math.round(cal + prot + steps);
+}
+// Periods: today, yesterday, this week (Monday on), this month. `back` steps to earlier ones.
+function periodKeys(p, back = 0) {
+  if (p === "today" || p === "yesterday") return [shiftKey(todayKey, -(back + (p === "yesterday" ? 1 : 0)))];
+  const d = new Date(todayKey + "T12:00");
+  let start, end;
+  if (p === "week") {
+    start = shiftKey(todayKey, -((d.getDay() + 6) % 7) - 7 * back);
+    end = back ? shiftKey(start, 6) : todayKey;
+  } else {
+    const s = new Date(d.getFullYear(), d.getMonth() - back, 1), e = new Date(d.getFullYear(), d.getMonth() - back + 1, 0);
+    start = keyOf(s); end = back ? keyOf(e) : todayKey;
+  }
+  const keys = [];
+  for (let k = start; k <= end; k = shiftKey(k, 1)) keys.push(k);
+  return keys;
+}
+function periodStats(keys) {
+  const ks = keys.filter(loggedDay);
+  if (!ks.length) return null;
+  const sum = (f) => ks.reduce((s, k) => s + f(days[k]), 0);
+  const net = sum((d) => targetFor(d) - eatenOf(d));           // + = under target
+  const vsMaint = sum((d) => maintenanceFor(d.steps) - eatenOf(d)); // + = real deficit
+  return {
+    n: ks.length, keys: ks, net, kg: vsMaint / KCAL_PER_KG,
+    protAvg: sum(proteinOf) / ks.length, protHits: ks.filter((k) => proteinOf(days[k]) >= PLAN.proteinTarget).length,
+    inBand: ks.filter((k) => { const d = days[k], [lo, hi] = calZone(targetFor(d)); const e = eatenOf(d); return e >= lo - (GAIN || MAINT ? 0 : 1e9) && e <= hi; }).length,
+    score: Math.round(sum(dayScore) / ks.length),
+  };
+}
+const BOARD_NAMES = { today: "today", yesterday: "yesterday", week: "this week", month: "this month" };
+let boardPeriod = (() => { try { return localStorage.getItem("fuelup.board") || "today"; } catch (e) { return "today"; } })();
+function renderBoard(isToday) {
+  $("board").hidden = !isToday;
+  if (!isToday) return;
+  const p = boardPeriod;
+  document.querySelectorAll("#boardTabs button").forEach((b) => { const on = b.dataset.p === p; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  const st = periodStats(periodKeys(p));
+  const when = BOARD_NAMES[p], soFar = p === "today" || p === "week" || p === "month" ? " so far" : "";
+  const big = $("boardBig"), main = $("boardMain");
+  main.classList.remove("good", "bad");
+  if (!st) {
+    $("boardLabel").textContent = `nothing logged ${when}`;
+    big.textContent = "—";
+    $("boardPace").textContent = p === "today" ? "Log a bite and the race begins 🏁" : "No food logged, so this one doesn't count.";
+    $("boardProt").textContent = "";
+  } else {
+    const net = Math.round(st.net), kg = Math.abs(st.kg).toFixed(2).replace(/0$/, "");
+    const weeks = p === "week" || p === "month";
+    const live = p === "today"; // today is still going, so talk about what's left
+    const pace = weeks && st.n >= 2 ? ` · pace ${(Math.abs(st.kg) / st.n * 7).toFixed(1)} kg/wk` : "";
+    let good;
+    if (MAINT) {
+      $("boardLabel").textContent = `cal ${net >= 0 ? "under" : "over"} target ${when}${soFar}`;
+      good = Math.abs(net) <= BAND * st.n;
+      $("boardPace").textContent = `🎯 ${st.inBand} of ${st.n} day${st.n > 1 ? "s" : ""} in the band · weight drift ≈ ${st.kg > 0 ? "−" : "+"}${kg} kg`;
+    } else if (GAIN) {
+      $("boardLabel").textContent = live ? (net > 0 ? "cal to go today" : "cal over target today") : `cal ${net > 0 ? "short of" : "over"} target ${when}${soFar}`;
+      good = net <= 100 * st.n;
+      $("boardPace").textContent = live && st.kg >= 0 ? "🍗 Keep the food coming, gains need a surplus" : st.kg < 0 ? `💪 ≈ ${kg} kg of gains ${when}${pace}${weeks ? ` (goal ${PLAN.loss || 0.25})` : ""}` : `🥺 Under maintenance, so no gains ${when}. Eat up!`;
+    } else {
+      $("boardLabel").textContent = live ? (net >= 0 ? "cal left today" : "cal over target today") : `cal ${net >= 0 ? "under" : "over"} target ${when}${soFar}`;
+      good = net >= 0;
+      $("boardPace").textContent = live && st.kg > 0 ? `🔥 Stop eating now and that's ≈ ${kg} kg of fat gone` : st.kg > 0 ? `🔥 ≈ ${kg} kg of fat gone ${when}${pace}${weeks && pace ? ` (goal ${PLAN.loss || 0.5})` : ""}` : `🫣 ≈ ${kg} kg above maintenance ${when}. Walk it off!`;
+    }
+    big.textContent = fmt(Math.abs(net));
+    main.classList.add(good ? "good" : "bad");
+    $("boardProt").textContent = st.n === 1
+      ? `🥩 Protein ${fmt(st.protAvg)} / ${PLAN.proteinTarget} g`
+      : `🥩 Protein avg ${fmt(st.protAvg)} g a day · target hit ${st.protHits}/${st.n} days`;
+  }
+
+  // The race: you now vs past you (and a bot). Ranked by average daily score.
+  const prev = { today: "Yesterday You", yesterday: "Day-Before You", week: "Last Week You", month: "Last Month You" }[p];
+  const rows = [];
+  if (st) rows.push({ who: PLAN.name, emoji: "😎", sub: `${st.n} day${st.n > 1 ? "s" : ""} ${p === "today" ? "· live" : ""}`, score: st.score, me: true, day: p === "yesterday" ? st.keys[0] : null });
+  const ps = periodStats(periodKeys(p, 1));
+  if (ps) rows.push({ who: prev, emoji: "🫥", sub: ps.n === 1 ? fmtDay(ps.keys[0]) : `${ps.n} days`, score: ps.score, day: ps.n === 1 ? ps.keys[0] : null });
+  if (p === "today") {
+    const lw = periodStats([shiftKey(todayKey, -7)]);
+    if (lw) rows.push({ who: "Last-Week You", emoji: "📅", sub: fmtDay(lw.keys[0]), score: lw.score, day: lw.keys[0] });
+  }
+  // Best past period of the same kind (last 30 days, 8 weeks or 6 months), not the current one.
+  const span = p === "week" ? 8 : p === "month" ? 6 : 30;
+  let best = null;
+  for (let b = 1; b <= span; b++) {
+    const s = periodStats(periodKeys(p === "yesterday" ? "today" : p, b + (p === "yesterday" ? 1 : 0)));
+    if (s && (!best || s.score > best.score)) best = s;
+  }
+  if (best && !(ps && best.keys[0] === ps.keys[0])) rows.push({ who: p === "week" ? "Best Week You" : p === "month" ? "Best Month You" : "Best Day You", emoji: "🏆", sub: best.n === 1 ? fmtDay(best.keys[0]) : `${best.n} days`, score: best.score, day: best.n === 1 ? best.keys[0] : null });
+  rows.push({ who: "Chapati Bot", emoji: "🫓", sub: "3 chapatis, walks to the kiosk", score: 72, bot: true });
+  rows.sort((a, b) => b.score - a.score || (a.me ? -1 : 1));
+  const race = $("race");
+  race.innerHTML = "";
+  rows.forEach((r, i) => {
+    const li = document.createElement("li");
+    li.className = "race-row" + (r.me ? " me" : "");
+    li.innerHTML = `<span class="race-rank">${["🥇", "🥈", "🥉"][i] || i + 1}</span><span class="race-face"></span>
+      <span class="race-who"><b></b><small></small></span><span class="race-score"><b>${r.score}</b><small>/100</small></span>`;
+    li.querySelector(".race-face").textContent = r.emoji;
+    li.querySelector(".race-who b").textContent = r.who;
+    li.querySelector(".race-who small").textContent = r.sub;
+    if (r.day) tap(li, () => goDay(r.day));
+    else if (r.bot) tap(li, () => toast("Chapati Bot never misses chai. Beat 72 🫓"));
+    race.appendChild(li);
+  });
+  const mine = rows.findIndex((r) => r.me);
+  $("race").setAttribute("aria-label", mine >= 0 ? `You're number ${mine + 1} of ${rows.length}` : "Race against yourself");
+}
+const fmtDay = (k) => new Date(k + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+document.querySelectorAll("#boardTabs button").forEach((b) => b.addEventListener("click", () => {
+  boardPeriod = b.dataset.p;
+  try { localStorage.setItem("fuelup.board", boardPeriod); } catch (e) { /* per-viewer nicety only */ }
+  renderBoard(true);
+}));
 
 // ---- Toast ----
 // Pass `undo` to show an Undo button (and keep the toast up a bit longer).
@@ -842,6 +974,7 @@ function tap(el, fn) {
 }
 // Over target? Walking fixes it. Under? Log food. (Gain mode: eating fixes it.)
 const isOver = () => { const r = targetFor(today) - eatenOf(today); return GAIN ? -r > GAIN_OK_OVER : MAINT ? -r > BAND : r < 0; };
+tap($("boardMain"), () => { location.href = "wins.html"; });
 tap($("gaugeCard"), () => (!GAIN && isOver() ? openSteps() : openMealSheet()));
 tap($("actionCard"), () => (GAIN && !isOver() ? openMealSheet() : openSteps()));
 tap($("debt"), () => (GAIN ? openMealSheet() : openSteps()));

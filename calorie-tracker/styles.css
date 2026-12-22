@@ -452,3 +452,37 @@ a.sample-note { color: var(--ink); text-decoration: none; }
 a.sample-note[hidden] { display: none; }
 .cal-day.tap:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
 #dayChip, #mealCount { cursor: pointer; }
+
+/* Scoreboard (StepUp-style: one big number, a period toggle, a race) */
+.board { background: var(--ink); color: #fff; border: var(--border); border-radius: 26px; padding: 10px; margin-bottom: 16px; box-shadow: 4px 5px 0 var(--pink); }
+.board[hidden] { display: none; }
+.board-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: rgba(255,255,255,.08); border-radius: 999px; padding: 4px; }
+.board-tabs button { font: 800 14px "Nunito", sans-serif; color: var(--lemon); background: none; border: 0; border-radius: 999px; padding: 7px 0; cursor: pointer; }
+.board-tabs button.on { background: var(--lemon); color: var(--ink); }
+.board-main { text-align: center; padding: 12px 6px 8px; border-radius: 18px; }
+.board-label { font-size: 15px; opacity: .85; }
+.board-big { font: 700 58px/1.05 "Fredoka", sans-serif; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.board-main.good .board-big { color: var(--mint); }
+.board-main.bad .board-big { color: var(--red); }
+.board-go { font-size: 40px; color: var(--sky); }
+.board-pace { font-size: 14px; margin-top: 2px; }
+.board-prot { font-size: 13px; opacity: .75; margin-top: 4px; }
+.race { list-style: none; margin: 6px 0 0; padding: 0; background: #fff; color: var(--ink); border-radius: 18px; overflow: hidden; }
+.race-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 2px dashed var(--line); }
+.race-row:first-child { border-top: 0; }
+.race-row.me { background: var(--lemon); }
+.race-rank { width: 26px; text-align: center; font: 700 18px "Fredoka", sans-serif; }
+.race-face { font-size: 24px; }
+.race-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.race-who b { font-family: "Fredoka", sans-serif; font-size: 16px; }
+.race-who small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-score { text-align: right; }
+.race-score b { font: 700 20px "Fredoka", sans-serif; }
+.race-score small { font-size: 11px; color: var(--muted); }
+
+/* Move my data */
+.backup { margin-top: 18px; }
+.backup-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.backup textarea { width: 100%; font: 12px monospace; border: 2.5px solid var(--ink); border-radius: 12px; padding: 8px; background: var(--bg); color: var(--ink); }
+.backup textarea[hidden], .bk-go[hidden] { display: none; }
+.bk-go { margin-top: 8px; background: var(--mint); }
