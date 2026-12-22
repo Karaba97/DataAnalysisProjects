@@ -66,6 +66,27 @@ jobs:
           npx capacitor-assets generate --android --iconBackgroundColor '#FFE45C' --splashBackgroundColor '#FFE45C'
           npx cap sync android
 
+      # Same signing key every build, so a new APK installs over the old one and keeps your data.
+      # Best: a FUELUP_KEYSTORE repo secret (base64 of a keystore, password "android").
+      # Fallback: a key kept in the Actions cache (GitHub drops caches unused for 7 days).
+      - name: Restore the signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: fuelup-signing-key-v1
+
+      - name: Prepare the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.FUELUP_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          elif [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Fuel Up,O=Fuel Up,C=KE"
+          fi
+
       - name: Build the APK
         working-directory: build/android
         run: |
