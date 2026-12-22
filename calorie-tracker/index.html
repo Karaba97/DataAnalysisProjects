@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFE45C">
+<title>Fuel Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="app">
+
+  <header class="hero" id="hero">
+    <div class="hero-top">
+      <span class="day-nav">
+        <button type="button" class="chip nav" id="dayPrev" aria-label="Previous day">◀</button>
+        <button type="button" class="chip" id="date">Today</button>
+        <button type="button" class="chip nav" id="dayNext" aria-label="Next day" disabled>▶</button>
+      </span>
+      <span class="chips"><button type="button" class="chip" id="dayChip">Day 1 🔥</button><a class="chip" href="setup.html">✏️ Plan</a></span>
+    </div>
+    <div class="hero-row">
+      <div class="sky" id="sky" aria-hidden="true">☀️</div>
+      <div>
+        <h1 id="greeting">Yo Trev!</h1>
+        <p class="sub" id="subGreeting"></p>
+      </div>
+    </div>
+  </header>
+
+  <section class="board" id="board" aria-label="Scoreboard">
+    <div class="board-tabs" id="boardTabs" role="tablist">
+      <button type="button" role="tab" data-p="today">Today</button>
+      <button type="button" role="tab" data-p="yesterday">Yesterday</button>
+      <button type="button" role="tab" data-p="week">Week</button>
+      <button type="button" role="tab" data-p="month">Month</button>
+    </div>
+    <div class="board-main" id="boardMain">
+      <div class="board-label" id="boardLabel"></div>
+      <div class="board-big"><span id="boardBig"></span><span class="board-go" aria-hidden="true">›</span></div>
+      <div class="board-pace" id="boardPace"></div>
+      <div class="board-prot" id="boardProt"></div>
+    </div>
+    <ol class="race" id="race" aria-label="Race against yourself"></ol>
+  </section>
+
+  <section class="trio" id="trio" aria-label="Today at a glance">
+    <div class="tile" id="tCal"><span class="t-top">🔥 Calories</span><b id="tCalNum"></b><small id="tCalLbl"></small><span class="t-bar"><i id="tCalBar"></i></span></div>
+    <div class="tile" id="tProt"><span class="t-top">🥩 Protein</span><b id="tProtNum"></b><small id="tProtLbl"></small><span class="t-bar"><i id="tProtBar"></i></span></div>
+    <div class="tile" id="tSteps"><span class="t-top">👟 Steps</span><b id="tStepsNum"></b><small id="tStepsLbl"></small><span class="t-bar"><i id="tStepsBar"></i></span></div>
+  </section>
+
+  <section class="debt sticker" id="debt" hidden>
+    <span class="debt-emoji">🐌</span>
+    <div><b id="debtTitle"></b><span id="debtText"></span></div>
+  </section>
+
+  <section class="weigh sticker" id="weighCard" hidden>
+    <span class="weigh-emoji" id="weighEmoji">🛁</span>
+    <div><b id="weighTitle"></b><span id="weighText"></span></div>
+    <button type="button" class="weigh-btn" id="weighBtn">Weigh in</button>
+  </section>
+
+  <section class="card gauge-card tilt-l" id="gaugeCard">
+    <div class="card-head">
+      <h2>Fuel tank</h2>
+      <span class="pill" id="calPill"></span>
+    </div>
+    <div class="gauge-wrap">
+      <svg viewBox="0 0 220 130" class="gauge" aria-hidden="true">
+        <path d="M22 115 A88 88 0 0 1 198 115" class="gauge-track"/>
+        <path d="M22 115 A88 88 0 0 1 198 115" class="gauge-fill" id="calArc"/>
+        <g id="needle" class="needle">
+          <line x1="110" y1="115" x2="110" y2="46"/>
+        </g>
+        <circle cx="110" cy="115" r="17" class="hub"/>
+        <text x="110" y="122" class="hub-face" id="hubFace" text-anchor="middle">😋</text>
+      </svg>
+      <div class="big" id="calLeftBig">610</div>
+      <div class="big-label" id="calLeftLabel">cal left</div>
+      <div class="eaten"><span id="calEaten"></span> eaten of <span id="calTarget"></span></div>
+    </div>
+  </section>
+
+  <section class="card action tilt-r" id="actionCard">
+    <div class="action-emoji" id="actionEmoji">🍗</div>
+    <div class="action-body">
+      <h2 id="actionTitle"></h2>
+      <p id="actionText"></p>
+    </div>
+  </section>
+
+  <section class="duo">
+    <div class="card mini" id="protCard">
+      <div class="mini-top"><span class="mini-icon">🥩</span><h2>Protein</h2></div>
+      <div class="mini-num"><span id="protEaten">0</span><small>/<span id="protTarget">140</span>g</small></div>
+      <div class="bar zoned" id="protTrack"><div class="bar-fill" id="protBar"></div><span class="tick" id="tickLow"></span><span class="tick" id="tickGood"></span></div>
+      <div class="zone-tag" id="protZone"></div>
+      <div class="mini-foot" id="protFoot"></div>
+    </div>
+    <div class="card mini tappable" id="stepsCard" role="button" tabindex="0" aria-label="Update steps">
+      <span class="edit-dot">✏️</span>
+      <div class="mini-top"><span class="mini-icon">👟</span><h2>Steps</h2></div>
+      <div class="mini-num"><span id="steps">0</span></div>
+      <div class="bar"><div class="bar-fill steps-fill" id="stepBar"></div></div>
+      <div class="mini-foot" id="stepFoot"></div>
+    </div>
+  </section>
+
+  <section class="coach">
+    <div class="coach-face" aria-hidden="true">🦒</div>
+    <div class="bubble"><p id="coach"></p></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Today's grub</h2>
+      <span class="pill soft" id="mealCount"></span>
+    </div>
+    <ul class="meals" id="meals"></ul>
+  </section>
+
+  <p class="footer-note" id="footNote">Saved on this phone · resets at midnight</p>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <button class="tab active" id="todayTab" type="button"><span>🏠</span>Today</button>
+  <button class="tab add" id="addBtn" type="button" aria-label="Log a meal"><span>＋</span></button>
+  <button class="tab" id="winsBtn" type="button"><span>🏆</span>Wins</button>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<section class="sheet" id="mealSheet" hidden aria-label="Log a meal">
+  <div class="sheet-grab"></div>
+  <h2 id="mealTitle">What are you having? 😋</h2>
+  <div class="quick" id="quick" hidden>
+    <div class="quick-label">⚡ One tap, logged</div>
+    <div class="quick-row" id="quickRow"></div>
+  </div>
+  <form id="mealForm" autocomplete="off">
+    <div class="photo-row">
+      <label class="photo-btn" for="fPhoto">
+        <span class="photo-preview" id="photoPreview">📸</span>
+        <span><b>Snap or upload</b><small id="photoHint">Add a photo of your plate</small></span>
+      </label>
+      <input id="fPhoto" type="file" accept="image/*" capture="environment" hidden>
+      <button type="button" class="photo-clear" id="photoClear" hidden aria-label="Remove photo">✕</button>
+    </div>
+    <button type="button" class="pick-btn" id="pickBtn" aria-expanded="false" aria-controls="foodPanel">📋 Pick from my food list <span class="caret">▼</span></button>
+    <div class="food-panel" id="foodPanel" hidden>
+      <input class="food-search" id="foodSearch" type="search" placeholder="🔍 Search, e.g. eggs" autocomplete="off">
+      <ul class="food-list" id="foodList"></ul>
+      <button type="button" class="food-add" id="foodAdd">➕ Add a food to the list</button>
+      <div class="food-edit" id="foodEdit" hidden>
+        <b id="feTitle">Add a food ➕</b>
+        <label class="field">Name<input id="feName" placeholder="e.g. Mum's pilau (1 plate)"></label>
+        <div class="fe-grid">
+          <label class="field">Calories<input id="feCal" type="number" inputmode="numeric" min="0" placeholder="450"></label>
+          <label class="field">Protein (g)<input id="feProt" type="number" inputmode="numeric" min="0" placeholder="25"></label>
+        </div>
+        <label class="fav-toggle"><input id="feFav" type="checkbox"> <span>⭐ Favourite (always on top)</span></label>
+        <div class="fe-actions">
+          <button type="button" class="fe-del" id="feDel">🗑️ Remove</button>
+          <button type="button" class="fe-cancel" id="feCancel">Cancel</button>
+          <button type="button" class="fe-save" id="feSave">Save</button>
+        </div>
+      </div>
+    </div>
+    <div class="or">or type it in</div>
+    <div class="form-grid">
+      <label class="field wide">Food<input id="fName" required placeholder="e.g. 2 chapati, ndengu & avocado"></label>
+      <div class="ai-box wide" id="aiBox" hidden>
+        <p class="ai-note" id="aiNote" hidden></p>
+      </div>
+      <label class="field">Calories<input id="fCal" type="number" inputmode="numeric" min="0" required placeholder="450"></label>
+      <label class="field">Protein (g)<input id="fProt" type="number" inputmode="numeric" min="0" required placeholder="25"></label>
+      <label class="field">Time<input id="fTime" type="time"></label>
+    </div>
+    <div class="oil" id="oilBox">
+      <div class="oil-q">Be honest… how much oil went in? 👀</div>
+      <div class="oil-opts" id="oilOpts">
+        <button type="button" data-tbsp="0" class="on">No oil 😇</button>
+        <button type="button" data-tbsp="0.1">Spray 💨</button>
+        <button type="button" data-tbsp="0.5">½ tbsp</button>
+        <button type="button" data-tbsp="1">1 tbsp</button>
+        <button type="button" data-tbsp="2">2 tbsp</button>
+        <button type="button" data-tbsp="3">Swimming 🏊</button>
+      </div>
+      <div class="oil-add" id="oilAdd"></div>
+      <div class="oil-total" id="oilTotal"></div>
+    </div>
+    <label class="fav-toggle"><input id="fFav" type="checkbox"> <span>⭐ Save to my favourites</span></label>
+    <button class="go-btn" type="submit" id="gobbleBtn">Gobble it! 🍴</button>
+  </form>
+</section>
+
+<section class="sheet" id="stepSheet" hidden aria-label="Update steps">
+  <div class="sheet-grab"></div>
+  <h2 id="stepTitle">How many steps so far? 👟</h2>
+  <p class="sheet-sub" id="stepSub">Check your phone or watch and pop in today's total.</p>
+  <form id="stepForm">
+    <input class="big-input" id="sTotal" type="number" inputmode="numeric" min="0" step="1" required>
+    <div class="picks">
+      <button type="button" class="pick" data-add="500">+500</button>
+      <button type="button" class="pick" data-add="1000">+1,000</button>
+      <button type="button" class="pick" data-add="2500">+2,500</button>
+    </div>
+    <button class="go-btn" type="submit">Save my steps 🦶</button>
+  </form>
+</section>
+
+<section class="sheet" id="weighSheet" hidden aria-label="Weigh in">
+  <div class="sheet-grab"></div>
+  <h2>The scale has spoken 🛁</h2>
+  <p class="sheet-sub">Morning, after the loo, before breakfast. Same time each week keeps it honest.</p>
+  <form id="weighForm">
+    <div class="kg-wrap"><input class="big-input" id="wKg" type="number" inputmode="decimal" min="25" max="300" step="0.1" required><span class="kg-unit">kg</span></div>
+    <div class="picks">
+      <button type="button" class="pick" data-kg="-0.5">−0.5</button>
+      <button type="button" class="pick" data-kg="-0.1">−0.1</button>
+      <button type="button" class="pick" data-kg="0.1">+0.1</button>
+      <button type="button" class="pick" data-kg="0.5">+0.5</button>
+    </div>
+    <button class="go-btn" type="submit">Log my weight ⚖️</button>
+  </form>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" class="toast-undo" id="toastUndo" hidden>Undo</button></div>
+
+<script src="native.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

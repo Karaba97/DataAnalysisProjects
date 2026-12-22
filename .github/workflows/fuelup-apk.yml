@@ -1,0 +1,126 @@
+# Builds the Fuel Up web app (calorie-tracker/) into an installable Android APK
+# with Capacitor, and attaches it to a GitHub release so it can be downloaded on a phone.
+name: Fuel Up APK
+
+on:
+  push:
+    paths:
+      - "calorie-tracker/**"
+      - ".github/workflows/fuelup-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Create the Capacitor shell
+        run: |
+          mkdir -p build/www
+          cp calorie-tracker/*.html calorie-tracker/*.js calorie-tracker/*.css build/www/
+          cd build
+          npm init -y >/dev/null
+          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0 @capacitor/app@6.0.2 @capacitor/status-bar@6.0.2
+          npm install --save-dev @capacitor/assets@3.0.5
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.karaba97.fuelup",
+            "appName": "Fuel Up",
+            "webDir": "www",
+            "backgroundColor": "#FFF8E7",
+            "android": { "backgroundColor": "#FFF8E7" },
+            "plugins": { "StatusBar": { "overlaysWebView": false, "backgroundColor": "#FFE45C", "style": "LIGHT" } }
+          }
+          JSON
+          npx cap add android
+          # Ignore the phone's system font size so the layout keeps its proportions.
+          cat > android/app/src/main/java/com/karaba97/fuelup/MainActivity.java <<'JAVA'
+          package com.karaba97.fuelup;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              getBridge().getWebView().getSettings().setTextZoom(100);
+            }
+          }
+          JAVA
+          # App icon and splash screen from calorie-tracker/assets
+          mkdir -p assets && cp ../calorie-tracker/assets/*.png assets/
+          npx capacitor-assets generate --android --iconBackgroundColor '#FFE45C' --splashBackgroundColor '#FFE45C'
+          npx cap sync android
+
+      # Same signing key every build, so a new APK installs over the old one and keeps your data.
+      # Best: a FUELUP_KEYSTORE repo secret (base64 of a keystore, password "android").
+      # Fallback: a key kept in the Actions cache (GitHub drops caches unused for 7 days).
+      - name: Restore the signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: fuelup-signing-key-v1
+
+      - name: Prepare the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.FUELUP_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          elif [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Fuel Up,O=Fuel Up,C=KE"
+          fi
+
+      - name: Build the APK
+        working-directory: build/android
+        run: |
+          # Sign with the kept key explicitly (Gradle otherwise makes a fresh debug key each run).
+          cat >> app/build.gradle <<'GRADLE'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes { debug { signingConfig signingConfigs.debug } }
+          }
+          GRADLE
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/fuel-up.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuel-up-apk
+          path: fuel-up.apk
+
+      - name: Attach to a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fuel-up-apk-${{ github.run_number }}
+          name: Fuel Up APK (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          body: |
+            Install on Android: download fuel-up.apk on your phone, open it, and allow "Install unknown apps" for your browser when asked.
+            Built from ${{ github.sha }}.
+          files: fuel-up.apk
