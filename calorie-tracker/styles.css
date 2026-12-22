@@ -542,5 +542,7 @@ a.sample-note[hidden] { display: none; }
 .compact .streak, .compact .day-card { animation: none; }
 
 /* ---- Inside the Android app ---- */
-.native body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+/* overscroll-behavior goes on html only: on body it stops the page from scrolling at all */
+html.native { overscroll-behavior-y: none; }
+.native body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .native input, .native textarea { -webkit-user-select: text; user-select: text; }
