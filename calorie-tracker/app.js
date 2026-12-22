@@ -847,11 +847,11 @@ async function estimate() {
     "You estimate nutrition for a calorie tracker used by an adult in Kenya. " +
     (useImage ? "The attached photo shows what they are eating. " : "") +
     `Their description: "${desc || "(none, use the photo)"}". ` +
-    "Give PRUDENT estimates: this person is tracking a calorie deficit, and under-counting hurts them more than over-counting. " +
-    "Assume realistic, generous Kenyan home or local restaurant portions unless the description gives amounts. " +
-    "When unsure about size, cut or ingredients, pick the higher plausible calories; never assume lean, skinless, small or 'light' unless stated. " +
+    "Give your BEST estimate: the most likely value, not the highest or the lowest plausible one. " +
+    "Use the amounts in the description when given; otherwise judge the portion from the photo, or assume a typical Kenyan home or local restaurant serving. " +
+    "When unsure about size, cut or ingredients, pick the most likely option, without leaning high or low. " +
     "Count fat that is part of the food itself (chicken skin, fatty meat, butter or margarine in chapati, coconut milk, sauces, gravy). " +
-    "For protein, do not round up: give a realistic, not optimistic, number. " +
+    "Give a realistic protein number, not rounded up or down. " +
     "Calibration: 150 g roasted potatoes plus 1.5 roasted skin-on chicken thighs is about 485 kcal and 40 g protein. " +
     "Do NOT include separately added cooking oil; the app asks about oil separately. " +
     "Reply with only a JSON object: " +
