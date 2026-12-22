@@ -372,12 +372,30 @@ function render() {
   renderWeigh(isToday);
   renderBoard(isToday);
 
+  // Compact tiles (one-screen layout)
+  $("tCalNum").textContent = fmt(Math.abs(remaining));
+  $("tCalLbl").textContent = remaining < 0 ? `over · ${fmt(eaten)}/${fmt(target)}` : `left · ${fmt(eaten)}/${fmt(target)}`;
+  $("tCal").classList.toggle("bad", over);
+  $("tCal").classList.toggle("good", hit && !over);
+  $("tProtNum").textContent = `${protein}g`;
+  $("tProtLbl").textContent = `of ${PLAN.proteinTarget}g · ${zone === "perfect" ? "perfect 💪" : zone === "good" ? "good enough" : "too low"}`;
+  $("tProt").className = "tile zone-" + zone + ($("tProt").classList.contains("tap") ? " tap" : "");
+  $("tStepsNum").textContent = fmt(today.steps);
+  $("tStepsLbl").textContent = today.steps >= stepGoal ? "goal smashed 🎉" : `of ${fmt(stepGoal)}`;
+  $("tSteps").classList.toggle("good", today.steps >= stepGoal);
+  // Status bar matches the header in the Android app.
+  const HERO_BG = { morning: "#FFE45C", afternoon: "#FF9F43", evening: "#FF7AB6", night: "#8B6CFF", past: "#E9E3FF" };
+  window.fuelNative && window.fuelNative.statusBar(HERO_BG[isToday ? p : "past"], false);
+
   // Animate bars and gauge
   requestAnimationFrame(() => setTimeout(() => {
     arc.style.strokeDashoffset = len * (1 - frac);
     $("needle").style.transform = `rotate(${-90 + 180 * frac}deg)`;
     $("protBar").style.width = Math.min(100, (protein / PLAN.proteinTarget) * 100) + "%";
     $("stepBar").style.width = Math.min(100, (today.steps / stepGoal) * 100) + "%";
+    $("tCalBar").style.width = frac * 100 + "%";
+    $("tProtBar").style.width = Math.min(100, (protein / PLAN.proteinTarget) * 100) + "%";
+    $("tStepsBar").style.width = Math.min(100, (today.steps / stepGoal) * 100) + "%";
   }, 250));
 }
 
@@ -978,6 +996,10 @@ tap($("boardMain"), () => { location.href = "wins.html"; });
 tap($("gaugeCard"), () => (!GAIN && isOver() ? openSteps() : openMealSheet()));
 tap($("actionCard"), () => (GAIN && !isOver() ? openMealSheet() : openSteps()));
 tap($("debt"), () => (GAIN ? openMealSheet() : openSteps()));
+tap($("tCal"), () => (!GAIN && isOver() ? openSteps() : openMealSheet()));
+tap($("tProt"), () => { openMealSheet(); $("pickBtn").click(); });
+tap($("tSteps"), () => openSteps());
+window.closeSheets = closeSheets; // for the Android back button
 tap($("protCard"), () => { openMealSheet(); $("pickBtn").click(); });
 tap($("weighCard"), () => $("weighBtn").click());
 $("dayChip").addEventListener("click", () => { if (viewKey === todayKey) location.href = "wins.html"; });

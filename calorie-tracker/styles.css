@@ -486,3 +486,61 @@ a.sample-note[hidden] { display: none; }
 .backup textarea { width: 100%; font: 12px monospace; border: 2.5px solid var(--ink); border-radius: 12px; padding: 8px; background: var(--bg); color: var(--ink); }
 .backup textarea[hidden], .bk-go[hidden] { display: none; }
 .bk-go { margin-top: 8px; background: var(--mint); }
+
+/* ---- One-screen layout (html.compact) ---- */
+.trio { display: none; }
+.compact .gauge-card, .compact .duo { display: none; }
+.compact .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.tile { display: flex; flex-direction: column; gap: 1px; background: #fff; border: 2.5px solid var(--ink); border-radius: 18px; padding: 8px 10px 10px; box-shadow: 3px 3px 0 var(--ink); }
+.t-top { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tile b { font: 700 24px/1.1 "Fredoka", sans-serif; }
+.tile small { font-size: 11px; color: var(--muted); line-height: 1.2; min-height: 2.4em; }
+.t-bar { display: block; height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.t-bar i { display: block; height: 100%; width: 0; background: var(--mint); border-radius: 999px; transition: width 1s cubic-bezier(.3,1.4,.5,1); }
+.tile.bad b { color: var(--red); } .tile.bad .t-bar i { background: var(--red); }
+.tile.good { background: #E7FBF1; }
+.tile.zone-low .t-bar i { background: var(--red); } .tile.zone-good .t-bar i { background: var(--orange); }
+#tSteps .t-bar i { background: var(--violet); }
+
+.compact .app { padding-bottom: 110px; }
+.compact .hero { margin-bottom: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 12px; border-radius: 0 0 24px 24px; box-shadow: 0 4px 0 var(--ink); }
+.compact .hero-row { margin-top: 8px; gap: 10px; }
+.compact .sky { font-size: 34px; }
+.compact .hero h1 { font-size: 24px; }
+.compact .hero .sub { font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compact .chip { font-size: 12px; padding: 2px 9px; }
+.compact .card, .compact .debt, .compact .weigh, .compact .sample-note { animation: none; margin-bottom: 12px; border-radius: 20px; box-shadow: 3px 4px 0 var(--ink); }
+.compact .card { padding: 12px 14px; }
+.compact .debt, .compact .weigh { padding: 8px 12px; }
+.compact .debt-emoji, .compact .weigh-emoji { font-size: 26px; }
+.compact .debt b, .compact .weigh b { font-size: 15px; }
+.compact .debt div span, .compact .weigh div span { font-size: 12px; }
+.compact .board { padding: 8px; margin-bottom: 12px; border-radius: 22px; box-shadow: 3px 4px 0 var(--pink); }
+.compact .board-tabs button { font-size: 13px; padding: 6px 0; }
+.compact .board-main { padding: 6px 4px 6px; }
+.compact .board-label { font-size: 13px; }
+.compact .board-big { font-size: 44px; }
+.compact .board-go { font-size: 30px; }
+.compact .board-pace { font-size: 12px; }
+.compact .board-prot { font-size: 12px; margin-top: 2px; }
+.compact .race-row { padding: 5px 10px; gap: 8px; }
+.compact .race-row:nth-child(n+4):not(.me) { display: none; }
+.compact .race-face { font-size: 18px; }
+.compact .race-rank { font-size: 15px; width: 22px; }
+.compact .race-who b { font-size: 14px; }
+.compact .race-who small { font-size: 11px; }
+.compact .race-score b { font-size: 17px; }
+.compact .action h2 { font-size: 16px; }
+.compact .action p { font-size: 13px; }
+.compact .action-emoji { font-size: 30px; }
+.compact .coach-face { font-size: 34px; }
+.compact .bubble p { font-size: 14px; }
+.compact .card h2 { font-size: 18px; }
+.compact .meal-emoji { width: 38px; height: 38px; font-size: 19px; }
+.compact .tabbar { padding-top: 6px; }
+/* Wins and sign-up: same calm, untilted cards */
+.compact .streak, .compact .day-card { animation: none; }
+
+/* ---- Inside the Android app ---- */
+.native body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+.native input, .native textarea { -webkit-user-select: text; user-select: text; }

@@ -16,6 +16,8 @@ A playful, mobile-first calorie, protein and step tracker. Built as a PWA first,
 - [x] Scoreboard on Home: Today / Yesterday / Week / Month toggle, one big calorie number (under/over target), a fat-loss or gain pace line, protein underneath, and a race against Yesterday You, Last Week You, Best Day You and Chapati Bot (daily score out of 100: calories 50, protein 25, steps 25)
 - [x] Move my data (bottom of the Plan page): copy all data as text and paste it into another copy of the app
 - [x] Android APK: `.github/workflows/fuelup-apk.yml` wraps the app with Capacitor and attaches `fuel-up.apk` to a GitHub release on every push
+- [x] One-screen Home (`native.js` adds `html.compact`): slim header, compact scoreboard (top 3 of the race), calories/protein/steps tiles in one row
+- [x] Android app feel: fixed font scaling, status bar matches the header, no bounce or text selection, back button closes sheets then goes back, gauge app icon and splash (`assets/`)
 - [ ] Step 5: installable PWA, then Capacitor for mobile
 
 ## Sign-up

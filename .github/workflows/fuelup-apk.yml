@@ -33,9 +33,37 @@ jobs:
           cp calorie-tracker/*.html calorie-tracker/*.js calorie-tracker/*.css build/www/
           cd build
           npm init -y >/dev/null
-          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0 @capacitor/app@6.0.2
-          npx cap init "Fuel Up" com.karaba97.fuelup --web-dir www
+          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0 @capacitor/app@6.0.2 @capacitor/status-bar@6.0.2
+          npm install --save-dev @capacitor/assets@3.0.5
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.karaba97.fuelup",
+            "appName": "Fuel Up",
+            "webDir": "www",
+            "backgroundColor": "#FFF8E7",
+            "android": { "backgroundColor": "#FFF8E7" },
+            "plugins": { "StatusBar": { "overlaysWebView": false, "backgroundColor": "#FFE45C", "style": "LIGHT" } }
+          }
+          JSON
           npx cap add android
+          # Ignore the phone's system font size so the layout keeps its proportions.
+          cat > android/app/src/main/java/com/karaba97/fuelup/MainActivity.java <<'JAVA'
+          package com.karaba97.fuelup;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              getBridge().getWebView().getSettings().setTextZoom(100);
+            }
+          }
+          JAVA
+          # App icon and splash screen from calorie-tracker/assets
+          mkdir -p assets && cp ../calorie-tracker/assets/*.png assets/
+          npx capacitor-assets generate --android --iconBackgroundColor '#FFE45C' --splashBackgroundColor '#FFE45C'
           npx cap sync android
 
       - name: Build the APK

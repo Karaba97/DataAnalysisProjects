@@ -46,6 +46,12 @@
     <ol class="race" id="race" aria-label="Race against yourself"></ol>
   </section>
 
+  <section class="trio" id="trio" aria-label="Today at a glance">
+    <div class="tile" id="tCal"><span class="t-top">🔥 Calories</span><b id="tCalNum"></b><small id="tCalLbl"></small><span class="t-bar"><i id="tCalBar"></i></span></div>
+    <div class="tile" id="tProt"><span class="t-top">🥩 Protein</span><b id="tProtNum"></b><small id="tProtLbl"></small><span class="t-bar"><i id="tProtBar"></i></span></div>
+    <div class="tile" id="tSteps"><span class="t-top">👟 Steps</span><b id="tStepsNum"></b><small id="tStepsLbl"></small><span class="t-bar"><i id="tStepsBar"></i></span></div>
+  </section>
+
   <section class="debt sticker" id="debt" hidden>
     <span class="debt-emoji">🐌</span>
     <div><b id="debtTitle"></b><span id="debtText"></span></div>
@@ -224,6 +230,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" class="toast-undo" id="toastUndo" hidden>Undo</button></div>
 
+<script src="native.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
