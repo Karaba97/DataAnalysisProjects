@@ -18,6 +18,8 @@ A playful, mobile-first calorie, protein and step tracker. Built as a PWA first,
 - [x] Android APK: `.github/workflows/fuelup-apk.yml` wraps the app with Capacitor and attaches `fuel-up.apk` to a GitHub release on every push
 - [x] One-screen Home (`native.js` adds `html.compact`): slim header, compact scoreboard (top 3 of the race), calories/protein/steps tiles in one row
 - [x] Android app feel: fixed font scaling, status bar matches the header, no bounce or text selection, back button closes sheets then goes back, gauge app icon and splash (`assets/`)
+- [x] AI estimates anywhere (`ai.js`): on the Plan page pick ChatGPT, Gemini or Claude and paste your own API key (saved only on that device, never in backups); typed and photo meals are then estimated automatically. No key? "Ask your AI" copies a ready prompt to paste into any chatbot, then reads the pasted reply. Inside claude.ai it still uses Claude with no key.
+- [x] Public website: GitHub Pages serves `calorie-tracker/` at https://karaba97.github.io/DataAnalysisProjects/calorie-tracker/
 - [ ] Step 5: installable PWA, then Capacitor for mobile
 
 ## Sign-up

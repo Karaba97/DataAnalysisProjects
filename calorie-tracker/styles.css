@@ -546,3 +546,14 @@ a.sample-note[hidden] { display: none; }
 html.native { overscroll-behavior-y: none; }
 .native body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .native input, .native textarea { -webkit-user-select: text; user-select: text; }
+
+/* AI estimates (own key + ask your AI) */
+.ai-card .field { margin: 8px 0; }
+.ai-card .pick.on, #aiProv .pick.on { background: var(--mint); }
+#aiForm[hidden], .ask-ai[hidden], #askPaste[hidden], #askUse[hidden] { display: none; }
+.ask-ai { display: flex; flex-direction: column; gap: 8px; }
+.ask-ai .fine { margin: 0; }
+.ask-ai .fine:empty { display: none; }
+#askPaste { width: 100%; font: 13px monospace; border: 2.5px solid var(--ink); border-radius: 12px; padding: 8px; background: var(--bg); color: var(--ink); }
+.ask-link { color: var(--ink); text-decoration: underline; }
+.ai-card a { color: var(--ink); font-weight: 800; }

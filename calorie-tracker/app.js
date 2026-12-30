@@ -737,7 +737,7 @@ $("fPhoto").addEventListener("change", (e) => {
     photoData = c.toDataURL("image/jpeg", 0.7);
     $("photoPreview").innerHTML = "";
     $("photoPreview").style.backgroundImage = `url(${photoData})`;
-    $("photoHint").textContent = ai ? "Looking good! Claude's on it 🔍" : "Looking good!";
+    $("photoHint").textContent = ai ? `Looking good! ${aiName}'s on it 🔍` : "Looking good!";
     $("photoClear").hidden = false;
     URL.revokeObjectURL(img.src);
     if (ai && aiImages) estimate();
@@ -798,7 +798,7 @@ let editing = null;
 function openMealSheet(meal) {
   editing = meal || null;
   $("mealForm").reset();
-  clearPhoto(); fillPicker(); pickedName = null; aiEmoji = null; setAiNote(""); baseCal = ""; setOil(0);
+  clearPhoto(); fillPicker(); pickedName = null; aiEmoji = null; setAiNote(""); resetAsk(); baseCal = ""; setOil(0);
   $("fFav").parentElement.hidden = false;
   $("mealTitle").textContent = meal ? "Edit this bite ✏️" : viewKey === todayKey ? "What are you having? 😋" : "What did you have? 🕰️";
   $("quick").hidden = !!meal || !fillQuick();
@@ -843,8 +843,8 @@ $("mealForm").addEventListener("submit", (e) => {
 });
 
 
-// ---- Claude estimates (only inside claude.ai, on the viewer's own Claude account) ----
-let ai = null, aiImages = false, aiCtl = null;
+// ---- AI estimates: your own ChatGPT / Gemini / Claude key (Plan page), or Claude inside claude.ai ----
+let ai = null, aiImages = false, aiCtl = null, aiName = "Claude";
 const THINKING = ["Let's see the damage 👀", "Counting the chapatis… 🫓", "Weighing it with my eyes… 👀", "Asking the ugali gods 🙏", "Calculating the regret… 😅", "Sniffing your plate… 👃", "Consulting the chapati council… 🧐"];
 
 function setAiNote(text, kind) {
@@ -853,17 +853,9 @@ function setAiNote(text, kind) {
   $("aiNote").className = "ai-note" + (kind ? " " + kind : "");
 }
 
-async function estimate() {
-  if (!ai) return;
-  const desc = $("fName").value.trim();
-  const useImage = !!(photoFile && aiImages);
-  if (!desc && !useImage) { setAiNote(""); return; }
-  if (aiCtl) aiCtl.abort();
-  aiCtl = new AbortController();
-  setAiNote(THINKING[Math.floor(Math.random() * THINKING.length)]);
-  const prompt =
-    "You estimate nutrition for a calorie tracker used by an adult in Kenya. " +
-    (useImage ? "The attached photo shows what they are eating. " : "") +
+function estimatePrompt(desc, withImage) {
+  return "You estimate nutrition for a calorie tracker used by an adult in Kenya. " +
+    (withImage ? "The attached photo shows what they are eating. " : "") +
     `Their description: "${desc || "(none, use the photo)"}". ` +
     "Give your BEST estimate: the most likely value, not the highest or the lowest plausible one. " +
     "Use the amounts in the description when given; otherwise judge the portion from the photo, or assume a typical Kenyan home or local restaurant serving. " +
@@ -876,28 +868,71 @@ async function estimate() {
     '{"name": short food name, max 40 characters, "cal": whole number of kcal, "protein": whole number of grams, ' +
     '"emoji": one food emoji, "note": one short, playful sentence (max 90 characters) naming the portion you assumed}. ' +
     'If it is not food, reply {"name": "Not food", "cal": 0, "protein": 0, "emoji": "🤨", "note": a playful line saying so}.';
+}
+
+// Put an AI answer into the form (used by automatic estimates and by "Ask your AI" paste-back).
+function applyEstimate(r, desc) {
+  const cal = Math.max(0, Math.round(Number(r && r.cal) || 0));
+  const protein = Math.max(0, Math.round(Number(r && r.protein) || 0));
+  if (r && r.name && !desc) $("fName").value = String(r.name).slice(0, 60);
+  if (r && r.name && desc && /not food/i.test(r.name)) $("fName").value = desc;
+  setFoodCal(cal); $("fProt").value = protein;
+  updateTotal();
+  aiEmoji = r && typeof r.emoji === "string" ? r.emoji.slice(0, 4) : null;
+  pickedName = null;
+  setAiNote(`🤖 ${fmt(cal)} cal · ${protein}g protein. ${r && r.note ? String(r.note).slice(0, 120) : ""} Tweak if it's off.`, "ok");
+}
+
+async function estimate() {
+  if (!ai) return;
+  const desc = $("fName").value.trim();
+  const useImage = !!(photoFile && aiImages);
+  if (!desc && !useImage) { setAiNote(""); return; }
+  if (aiCtl) aiCtl.abort();
+  aiCtl = new AbortController();
+  setAiNote(THINKING[Math.floor(Math.random() * THINKING.length)]);
   try {
-    const r = await ai.json(prompt, { signal: aiCtl.signal, images: useImage ? [photoFile] : undefined });
-    const cal = Math.max(0, Math.round(Number(r && r.cal) || 0));
-    const protein = Math.max(0, Math.round(Number(r && r.protein) || 0));
-    if (r && r.name && !desc) $("fName").value = String(r.name).slice(0, 60);
-    if (r && r.name && desc && /not food/i.test(r.name)) $("fName").value = desc;
-    setFoodCal(cal); $("fProt").value = protein;
-    updateTotal();
-    aiEmoji = r && typeof r.emoji === "string" ? r.emoji.slice(0, 4) : null;
-    pickedName = null;
-    setAiNote(`🤖 ${fmt(cal)} cal · ${protein}g protein. ${r && r.note ? r.note : ""} Tweak if it's off.`, "ok");
+    const r = await ai.json(estimatePrompt(desc, useImage), { signal: aiCtl.signal, images: useImage ? [photoFile] : undefined });
+    applyEstimate(r, desc);
   } catch (e) {
-    if (e && e.code === "cancelled") setAiNote("");
-    else if (e && (e.code === "not_granted" || e.code === "sampling_disabled" || e.code === "not_declared")) {
-      $("aiBox").hidden = true; ai = null;
+    const c = e && e.code;
+    if (c === "cancelled") setAiNote("");
+    else if (c === "not_granted" || c === "sampling_disabled" || c === "not_declared") {
+      ai = null; showAskBox();
       $("photoHint").textContent = "Looking good!";
-    } else if (e && e.code === "rate_limited") setAiNote("Claude needs a breather. Type the numbers in for now 😮‍💨", "warn");
-    else if (e && e.code === "image_rejected") setAiNote("Couldn't read that photo. Try another one 📸", "warn");
-    else setAiNote("Hmm, Claude fumbled that one. Tweak the words to try again 🤷", "warn");
-  } finally {
+    } else if (c === "rate_limited") setAiNote(`${aiName} needs a breather (or your credit ran out). Type the numbers in for now 😮‍💨`, "warn");
+    else if (c === "image_rejected") setAiNote("Couldn't read that photo. Try another one 📸", "warn");
+    else if (c === "bad_key") setAiNote(`${aiName} didn't accept your key 🔑 Check it on the Plan page.`, "warn");
+    else if (c === "bad_model") setAiNote(`${aiName} doesn't know that model name. Fix it on the Plan page 🛠️`, "warn");
+    else if (c === "offline") setAiNote("No internet, no robot 📵 Type the numbers in for now.", "warn");
+    else setAiNote(`Hmm, ${aiName} fumbled that one. Tweak the words to try again 🤷`, "warn");
   }
 }
+
+// No AI connected: copy a ready prompt, paste it (with your photo) into any chatbot, paste the answer back.
+function showAskBox() {
+  $("aiBox").hidden = false;
+  $("askAi").hidden = false;
+}
+function resetAsk() { $("askPaste").value = ""; $("askPaste").hidden = true; $("askUse").hidden = true; $("askHow").textContent = ""; }
+$("askBtn").addEventListener("click", async () => {
+  const desc = $("fName").value.trim();
+  const text = estimatePrompt(desc, !!photoFile);
+  $("askPaste").hidden = false; $("askUse").hidden = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    $("askHow").textContent = `Copied! Paste it into ChatGPT, Gemini or Claude${photoFile ? " with your photo" : ""}, then paste the reply below 👇`;
+  } catch (e) {
+    $("askPaste").value = text; $("askPaste").select();
+    $("askHow").textContent = "Your phone blocked auto-copy. Copy the text in the box, ask your AI, then paste its reply back here.";
+  }
+});
+$("askUse").addEventListener("click", () => {
+  const r = window.fuelAI && window.fuelAI.parseJson($("askPaste").value);
+  if (!r || (r.cal == null && r.protein == null)) { setAiNote("🤨 I couldn't find the numbers in that. Paste the whole reply.", "warn"); return; }
+  applyEstimate(r, $("fName").value.trim());
+  resetAsk();
+});
 let aiEmoji = null;
 
 // Cooking oil: about 120 cal per tablespoon, added on top of the food.
@@ -946,14 +981,22 @@ $("fName").addEventListener("input", () => {
 });
 
 (async () => {
-  if (!window.claude || !window.claude.use) return;
+  const own = window.fuelAI && window.fuelAI.load();
+  if (own) {
+    ai = window.fuelAI.client(own); aiImages = true; aiName = ai.label.split(" (")[0];
+    $("aiBox").hidden = false; return;
+  }
   try {
-    ai = await window.claude.use("sample");
-    if (!ai) return;
-    const lim = await ai.limits().catch(() => null);
-    aiImages = !!(lim && lim.images);
-    $("aiBox").hidden = false;
+    if (window.claude && window.claude.use) {
+      ai = await window.claude.use("sample");
+      if (ai) {
+        const lim = await ai.limits().catch(() => null);
+        aiImages = !!(lim && lim.images);
+        $("aiBox").hidden = false; return;
+      }
+    }
   } catch (e) { ai = null; }
+  showAskBox();
 })();
 
 // Step sheet

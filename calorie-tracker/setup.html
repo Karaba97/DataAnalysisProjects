@@ -77,6 +77,26 @@
 
   <button class="go-btn" id="go" type="button">Let's gooo! 🚀</button>
 
+  <section class="card backup ai-card" id="aiCard">
+    <h2>AI estimates 🤖</h2>
+    <p class="fine">Snap or type a meal and your AI guesses the calories and protein. Pick one, paste your own API key, done. The key stays on this phone only: it never goes in backups and only talks to the AI you pick.</p>
+    <div class="backup-btns" id="aiProv">
+      <button type="button" class="pick" data-p="openai">ChatGPT</button>
+      <button type="button" class="pick" data-p="gemini">Gemini</button>
+      <button type="button" class="pick" data-p="anthropic">Claude</button>
+    </div>
+    <div id="aiForm" hidden>
+      <label class="field">API key<input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
+      <p class="fine"><a id="aiKeyLink" target="_blank" rel="noopener">Get a key here ↗</a> Each estimate costs you a tiny bit on that account (usually well under a shilling).</p>
+      <label class="field">Model<input id="aiModel" autocomplete="off" spellcheck="false"></label>
+      <div class="backup-btns">
+        <button type="button" class="pick" id="aiSave">✅ Save &amp; test</button>
+        <button type="button" class="pick" id="aiForget" hidden>🗑️ Forget key</button>
+      </div>
+    </div>
+    <p class="fine" id="aiNoteS"></p>
+  </section>
+
   <section class="card backup" id="backup">
     <h2>Move my data 📦</h2>
     <p class="fine">Switching phones or apps? Copy everything here (plan, meals, steps, foods, weigh-ins), then paste it in the other one.</p>
@@ -91,6 +111,7 @@
 </main>
 
 <script src="native.js"></script>
+<script src="ai.js"></script>
 <script src="setup.js"></script>
 </body>
 </html>

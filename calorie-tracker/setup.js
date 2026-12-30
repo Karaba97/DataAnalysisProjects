@@ -160,3 +160,50 @@ if (qs.has("weight")) $("weight").value = qs.get("weight"); // from a weigh-in: 
 if (qs.has("goal")) setGoal(qs.get("goal"), false);
 if (qs.has("loss")) $("loss").value = qs.get("loss");
 update();
+
+// ---- AI estimates: your own key, saved on this device only ----
+(function () {
+  const A = window.fuelAI;
+  if (!A || !$("aiCard")) return;
+  let prov = null;
+  const saved = A.load();
+  function pick(p, keep) {
+    prov = p;
+    document.querySelectorAll("#aiProv button").forEach((b) => b.classList.toggle("on", b.dataset.p === p));
+    $("aiForm").hidden = false;
+    const P = A.PROVIDERS[p];
+    $("aiKey").placeholder = P.keyHint;
+    $("aiKeyLink").href = P.keyUrl;
+    if (!keep) { $("aiKey").value = saved && saved.provider === p ? saved.key : ""; $("aiModel").value = saved && saved.provider === p ? saved.model : P.model; }
+  }
+  document.querySelectorAll("#aiProv button").forEach((b) => b.addEventListener("click", () => pick(b.dataset.p)));
+  if (saved) {
+    pick(saved.provider);
+    $("aiForget").hidden = false;
+    $("aiNoteS").textContent = `✅ Connected to ${A.PROVIDERS[saved.provider].label}. Estimates are automatic.`;
+  }
+  $("aiSave").addEventListener("click", async () => {
+    const key = $("aiKey").value.trim(), model = $("aiModel").value.trim() || A.PROVIDERS[prov].model;
+    if (!key) { $("aiNoteS").textContent = "Paste your key first 🔑"; return; }
+    const s = { provider: prov, key, model };
+    $("aiNoteS").textContent = "Testing with a chapati… 🫓";
+    $("aiSave").disabled = true;
+    try {
+      const r = await A.client(s).json('Estimate nutrition for "1 chapati". Reply with only JSON: {"name": string, "cal": number, "protein": number}.');
+      A.save(s);
+      $("aiForget").hidden = false;
+      $("aiNoteS").textContent = `✅ It works! ${A.PROVIDERS[prov].label} says 1 chapati ≈ ${Math.round(+r.cal || 0)} cal. Saved on this phone.`;
+    } catch (e) {
+      const c = e && e.code;
+      $("aiNoteS").textContent = c === "bad_key" ? "🙅 That key didn't work. Copy it again, the whole thing."
+        : c === "bad_model" ? "🤔 That model name isn't known. Try the default one."
+        : c === "rate_limited" ? "😮‍💨 The key works but the account is out of credit or busy. Check billing, then try again."
+        : c === "offline" ? "📵 No internet. Try again when you're online."
+        : "🤷 Something went wrong: " + ((e && e.message) || "unknown").slice(0, 120);
+    } finally { $("aiSave").disabled = false; }
+  });
+  $("aiForget").addEventListener("click", () => {
+    A.save(null); $("aiKey").value = ""; $("aiForget").hidden = true;
+    $("aiNoteS").textContent = "Key forgotten 👋 You can still use \"Ask your AI\" when logging a meal.";
+  });
+})();
